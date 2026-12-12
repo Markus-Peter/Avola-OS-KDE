@@ -45,6 +45,9 @@ small changes queued to ride along with the next build.
 
 Editions: `mini` ⊂ `standard` ⊂ `dx` – an app note's `edition` is the lowest
 edition that includes it. Hardware: `amd`, `nvidia`, `rog`, `tuxedo`, or `all`.
+Spins now: `gladsheim-tuxedo-dx` (main one from 2026-12-12) and
+`gladsheim-tuxedo-mini` (to be dropped once dx is mature); `standard` skipped.
+An rpm note may list several packages: `id: [a, b, c]`.
 
 Add an app: new note in `apps/`, run `python3 build_files/apps.py check`.
 Add a spin: new note in `spins/` (file name = image name).

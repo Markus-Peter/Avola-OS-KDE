@@ -22,7 +22,7 @@ from pathlib import Path
 EDITIONS = ["mini", "standard", "dx"]          # each edition includes the ones before it
 HARDWARE = ["amd", "nvidia", "rog", "tuxedo"]
 SOURCES = {
-    "rpm": "installed with dnf into the image (id = package name)",
+    "rpm": "installed with dnf into the image (id = package name, or a list of packages)",
     "github-rpm": "newest RPM from a GitHub release (id = owner/repo, match = file pattern)",
     "flatpak": "installed from Flathub at first boot (id = app id)",
     "first-login": "installed per user at first login (id = known installer, see gladsheim-user-setup)",
@@ -81,6 +81,8 @@ def load(root):
             errors.append(f"{where}: source '{src}' not one of {', '.join(SOURCES)}")
         if src in ("rpm", "github-rpm", "flatpak", "first-login", "menu") and not a.get("id"):
             errors.append(f"{where}: source {src} needs 'id'")
+        if src != "rpm" and isinstance(a.get("id"), list):
+            errors.append(f"{where}: only source rpm may list several ids")
         if src == "github-rpm" and not a.get("match"):
             errors.append(f"{where}: source github-rpm needs 'match' (file name pattern)")
         if src == "build-step" and not a.get("step"):
@@ -167,8 +169,8 @@ def main():
         spin, out = spins[args.spin], Path(args.out)
         out.mkdir(parents=True, exist_ok=True)
         chosen = [a for a in apps.values() if included(a, spin)]
-        (out / "rpm.txt").write_text("".join(f"{a['id']}\n" for a in sorted(
-            (a for a in chosen if a["source"] == "rpm"), key=lambda a: a["id"])))
+        (out / "rpm.txt").write_text("".join(f"{p}\n" for p in sorted(
+            {p for a in chosen if a["source"] == "rpm" for p in as_list(a["id"])})))
         (out / "flatpak.txt").write_text("".join(f"{a['id']}\n" for a in sorted(
             (a for a in chosen if a["source"] == "flatpak"), key=lambda a: a["id"])))
         (out / "first-login.txt").write_text("".join(f"{a['id']}\n" for a in sorted(

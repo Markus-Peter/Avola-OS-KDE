@@ -10,6 +10,11 @@ name: Boot test
 on:
   workflow_dispatch:
     inputs:
+      spin:
+        description: "Image (spin)"
+        type: choice
+        options: [gladsheim-tuxedo-dx, gladsheim-tuxedo-mini]
+        default: gladsheim-tuxedo-dx
       tag:
         description: "Image tag to test"
         default: dev
@@ -18,7 +23,7 @@ on:
         default: ""
 
 env:
-  IMAGE: ghcr.io/markus-peter/gladsheim-tuxedo-mini
+  IMAGE: ghcr.io/markus-peter/${{ inputs.spin }}
 
 jobs:
   compare:
@@ -88,9 +93,13 @@ jobs:
           systemd-analyze critical-chain --no-pager graphical.target 2>&1 | head -30
           echo "=== Gladsheim services"
           for u in display-manager sddm plasmalogin gladsheim-grub-sync gladsheim-flathub tccd bootloader-update \
-                   rpm-ostreed-automatic.timer NetworkManager-wait-online systemd-remount-fs; do
+                   rpm-ostreed-automatic.timer NetworkManager-wait-online systemd-remount-fs \
+                   gladsheim-gpu-memory gladsheim-groups tailscaled virtqemud.socket; do
             echo "$u: $(systemctl is-enabled $u 2>&1) / $(systemctl is-active $u 2>&1)"
           done
+          echo "--- gladsheim-groups / gpu-memory log"
+          journalctl -b -u gladsheim-groups -u gladsheim-gpu-memory --no-pager -o cat 2>&1 | tail -10
+          echo "--- groups: $(getent group libvirt 2>&1)"
           echo "--- gladsheim-flathub log"
           journalctl -b -u gladsheim-flathub --no-pager -o cat 2>&1 | tail -15
           echo "--- bootloader-update log"

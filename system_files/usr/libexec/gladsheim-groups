@@ -1,0 +1,28 @@
+#!/usr/bin/bash
+# gladsheim-groups – at boot: puts the admin users (group wheel) into the groups
+# that dx apps need (libvirt: virt-manager without a password prompt).
+# On an image system /etc/group is the machine's own copy: a group that a newer
+# image brings may exist only in the image's /usr/lib/group, and usermod can't
+# add members to it there – so copy its line (same GID) into /etc first.
+set -euo pipefail
+
+GROUPS_FOR_ADMINS=(libvirt)
+
+for g in "${GROUPS_FOR_ADMINS[@]}"; do
+    line=$(getent group "${g}") || continue          # not in this image (mini)
+    if ! grep -q "^${g}:" /etc/group; then
+        echo "${line%:*}:" >> /etc/group
+        echo "added group ${g} to /etc/group"
+    fi
+    if [[ -f /etc/gshadow ]] && ! grep -q "^${g}:" /etc/gshadow; then
+        echo "${g}:!::" >> /etc/gshadow
+    fi
+    admins=$(getent group wheel | cut -d: -f4 | tr ',' ' ')
+    for u in ${admins}; do
+        id -u "${u}" >/dev/null 2>&1 || continue
+        if ! id -nG "${u}" | tr ' ' '\n' | grep -qx "${g}"; then
+            usermod -aG "${g}" "${u}"
+            echo "${u} added to ${g}"
+        fi
+    done
+done

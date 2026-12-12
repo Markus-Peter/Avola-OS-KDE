@@ -1,0 +1,70 @@
+#!/usr/bin/bash
+# gladsheim-brew – Homebrew for command-line tools (app policy: Helix, Vim,
+# Codex CLI, Ollama …), set up on first use. Nothing of Homebrew is in the
+# image: it lives in /home/linuxbrew/.linuxbrew (Homebrew's standard Linux
+# prefix, so its prebuilt "bottles" work), which survives image updates.
+#
+#   gladsheim-brew setup     install Homebrew (once; asks for your password to
+#                            create /home/linuxbrew for you)
+#   gladsheim-brew update    brew update + upgrade (gladsheim-app's daily timer)
+#   gladsheim-brew status
+#
+# Typing `brew` before setup runs the setup first (/usr/bin/brew).
+# The first install uses a pinned Homebrew release (tag + commit, checked);
+# afterwards `brew update` moves it to Homebrew's newest release by itself.
+set -euo pipefail
+
+BREW_TAG=7.0.21
+BREW_COMMIT=013bf00d550d9645bbbb3bc62071157d5069ec9f
+BREW_REPO=https://github.com/Homebrew/brew
+PREFIX=${GLADSHEIM_BREW_PREFIX:-/home/linuxbrew/.linuxbrew}
+BREW=${PREFIX}/bin/brew
+
+die() { echo "gladsheim-brew: $*" >&2; exit 1; }
+
+installed() { [[ -x ${BREW} ]]; }
+
+setup() {
+    if installed; then
+        echo "Homebrew is already set up: $("${BREW}" --version | head -1)"
+        return 0
+    fi
+    (( EUID != 0 )) || die "run this as your normal user, not as root (Homebrew refuses root)"
+    command -v git >/dev/null || die "git is missing"
+    local top=${PREFIX%/.linuxbrew}
+    if [[ ! -d ${top} || ! -w ${top} ]]; then
+        echo "Creating ${top} for ${USER} (needs your password once) …"
+        sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0755 "${top}"
+    fi
+    echo "Downloading Homebrew ${BREW_TAG} …"
+    local tmp="${top}/.Homebrew.tmp.$$"
+    rm -rf "${tmp}"
+    git -c advice.detachedHead=false clone --quiet --branch "${BREW_TAG}" "${BREW_REPO}" "${tmp}"
+    [[ $(git -C "${tmp}" rev-parse HEAD) == "${BREW_COMMIT}" ]] \
+        || { rm -rf "${tmp}"; die "Homebrew ${BREW_TAG} is not the pinned commit – refusing"; }
+    mkdir -p "${PREFIX}/bin"
+    rm -rf "${PREFIX}/Homebrew"
+    mv "${tmp}" "${PREFIX}/Homebrew"
+    ln -sfn ../Homebrew/bin/brew "${BREW}"
+    echo "Fetching Homebrew's package list …"
+    "${BREW}" update --force --quiet
+    echo
+    echo "Homebrew is ready: $("${BREW}" --version | head -1)"
+    echo "Open a new terminal (or log in again) so 'brew' tools are on your PATH."
+}
+
+update() {
+    installed || return 0
+    "${BREW}" update --quiet
+    "${BREW}" upgrade
+}
+
+case ${1:-status} in
+    setup)  setup ;;
+    update) update ;;
+    status)
+        if installed; then "${BREW}" --version | head -1; echo "prefix: ${PREFIX}"
+        else echo "Homebrew is not set up yet – run: gladsheim-brew setup (or just: brew)"; fi
+        ;;
+    *) sed -n '2,15p' "$0"; exit 1 ;;
+esac

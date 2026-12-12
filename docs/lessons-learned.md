@@ -32,6 +32,11 @@ project doc `claude/palettes-from-valhalla.md`).
   versions of itself; one unsigned push made installed Minimal systems reject
   every later update. The CI now refuses to build without the signing secret and
   checks it matches `cosign.pub`. **[in Gladsheim]**
+- **No `--enforce-container-sigpolicy` on Gladsheim.** bootc refuses the flag
+  when policy.json's *default* is `insecureAcceptAnything` – and Fedora's default
+  must stay that way for podman/toolbox/distrobox. Not needed: the per-image
+  `sigstoreSigned` rule for `ghcr.io/markus-peter/<image>` is checked on every
+  pull anyway (switch and updates). Use a plain `bootc switch`. (VM, 2026-12-12)
 - **Signing policy details:** registry paths are lowercase (`${IMAGE_VENDOR,,}`);
   create `/etc/containers/policy.json` from `/usr/share/containers/policy.json`
   before adding the rule. **[in Gladsheim]**
@@ -223,7 +228,7 @@ project doc `claude/palettes-from-valhalla.md`).
   not a copy of the live system – Gladsheim's ISO installs the **`:stable`**
   channel (release channels, 2026-12-11), never `:dev`/`:latest`. Afterwards
   turn on signature checks:
-  `sudo bootc switch --enforce-container-sigpolicy ghcr.io/markus-peter/<image>:stable`.
+  `sudo bootc switch ghcr.io/markus-peter/<image>:stable`.
 - The live session must not update itself in the background.
 - ISO testing in a VM needs **UEFI firmware** (OVMF).
 - Pull the image into root's Podman storage before Titanoboa runs.
@@ -376,3 +381,35 @@ before publishing.
   as in Starhaven (which keeps ttm out of its initramfs). The build decides
   with `lsinitrd` and records it. Details: apps/GPU Memory for AI.md.
 
+
+## dx spin, Homebrew, multi-spin signing (2026-12-12)
+
+- **Second spin `gladsheim-tuxedo-dx`** (edition dx). `standard` skipped for
+  now; mini will be dropped once dx is mature (Markus). dx content follows the
+  app policy for all builds (same as Starhaven's dx). Package names checked
+  against Fedora 45 first (mdapi.fedoraproject.org/f45/pkg/<name>) – Tailscale
+  is in Fedora itself, no extra repo; Steam from RPM Fusion nonfree.
+- App notes with `source: rpm` may list several packages in `id: [a, b, c]`
+  (one note per group, e.g. "Virtual Machines").
+- **Signing with several spins:** each image used to trust only signed versions
+  of itself, so a switch to *another* spin fell to the default rule and was not
+  checked. Now every image has a `sigstoreSigned` rule for every spin in
+  `spins/` (one key file `/etc/pki/containers/gladsheim.pub`, one
+  `registries.d/gladsheim.yaml`). Not one rule for all of
+  `ghcr.io/markus-peter`: Starhaven is there with its own key.
+- **Groups on image systems:** `/etc/group` is the machine's copy; a group a
+  newer image brings (libvirt) may only be in `/usr/lib/group`, where usermod
+  can't add members. `gladsheim-groups.service` copies the line (same GID) and
+  adds wheel users at boot (as Bluefin's dx-group / Starhaven's groups service).
+- **/var content of packages** (libvirt, swtpm) is only laid down at the first
+  install, not on machines that switch to the image later. `68-services.sh`
+  writes a tmpfiles.d file from the image's folders so they are recreated.
+- **Homebrew** is not in the image: `gladsheim-brew setup` (or typing `brew`)
+  clones a pinned release (tag + commit, checked in the build against GitHub)
+  into `/home/linuxbrew/.linuxbrew`; `brew update` takes it on from there. Its
+  bin goes *after* the system's on the PATH (profile.d), so brew's python/curl
+  never shadow the image's. Homebrew refuses to run as root. Updated by
+  gladsheim-app's daily timer.
+- ghcr.io may make a brand-new image private on its first push; then
+  `bootc switch` fails with an authorisation error until it is set to public
+  (GitHub → Packages → the image → Package settings).

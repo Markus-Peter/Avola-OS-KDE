@@ -1,0 +1,9 @@
+#!/usr/bin/bash
+# Gladsheim: `brew` before Homebrew is set up runs the one-time setup
+# (gladsheim-brew setup), afterwards it is simply Homebrew's own brew.
+REAL=/home/linuxbrew/.linuxbrew/bin/brew
+if [[ ! -x ${REAL} ]]; then
+    echo "Homebrew is not set up yet. Setting it up now (one time) …"
+    gladsheim-brew setup || exit 1
+fi
+exec "${REAL}" "$@"

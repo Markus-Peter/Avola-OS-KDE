@@ -1,5 +1,5 @@
 [Unit]
-Description=Gladsheim: update apps installed with gladsheim-app (Claude Desktop, VS Code)
+Description=Gladsheim: update apps installed with gladsheim-app (Claude Desktop, VS Code) and Homebrew
 After=network-online.target
 
 [Service]

@@ -109,14 +109,26 @@ fi
 systemctl enable rpm-ostreed-automatic.timer
 
 # --- Image signature policy -------------------------------------------------
+# Every Gladsheim spin (spins/*.md) is signed with the same key, and every
+# image trusts all of them – so switching spin (mini → dx) is checked too, not
+# only updates of the same image. Per-image rules, not one for the whole
+# ghcr.io/markus-peter namespace: Starhaven lives there with its own key.
+# The default stays insecureAcceptAnything (podman/toolbox/distrobox pull other
+# images), so bootc's --enforce-container-sigpolicy can't be used; the rules
+# below are checked on every pull anyway.
 IMAGE_VENDOR=${IMAGE_VENDOR,,}   # registry paths are lowercase
 if [[ -f "${CTX}/cosign.pub" ]]; then
-    install -Dm644 "${CTX}/cosign.pub" "/etc/pki/containers/${IMAGE_NAME}.pub"
-    cat > "/etc/containers/registries.d/${IMAGE_NAME}.yaml" <<EOF
-docker:
-  ghcr.io/${IMAGE_VENDOR}/${IMAGE_NAME}:
-    use-sigstore-attachments: true
-EOF
+    KEY=/etc/pki/containers/gladsheim.pub
+    install -Dm644 "${CTX}/cosign.pub" "${KEY}"
+    mapfile -t SPINS < <(find "${CTX}/spins" -maxdepth 1 -name '*.md' -printf '%f\n' | sed 's/\.md$//' | sort)
+    printf '%s\n' "${SPINS[@]}" | grep -qx "${IMAGE_NAME}"
+    {
+        echo "docker:"
+        for s in "${SPINS[@]}"; do
+            printf '  ghcr.io/%s/%s:\n    use-sigstore-attachments: true\n' "${IMAGE_VENDOR}" "${s,,}"
+        done
+    } > /etc/containers/registries.d/gladsheim.yaml
+    rm -f "/etc/containers/registries.d/${IMAGE_NAME}.yaml" "/etc/pki/containers/${IMAGE_NAME}.pub"
     POLICY=/etc/containers/policy.json
     command -v jq >/dev/null || dnf5 -y install --setopt=install_weak_deps=False jq
     if [[ ! -f "${POLICY}" ]]; then
@@ -126,11 +138,14 @@ EOF
             echo '{"default":[{"type":"insecureAcceptAnything"}],"transports":{"docker":{}}}' > "${POLICY}"
         fi
     fi
-    jq --arg img "ghcr.io/${IMAGE_VENDOR}/${IMAGE_NAME}" \
-       --arg key "/etc/pki/containers/${IMAGE_NAME}.pub" \
-       '.transports.docker[$img] = [{"type":"sigstoreSigned","keyPath":$key,"signedIdentity":{"type":"matchRepository"}}]' \
-       "${POLICY}" > /tmp/policy.json
-    mv /tmp/policy.json "${POLICY}"
+    for s in "${SPINS[@]}"; do
+        jq --arg img "ghcr.io/${IMAGE_VENDOR}/${s,,}" --arg key "${KEY}" \
+           '.transports.docker[$img] = [{"type":"sigstoreSigned","keyPath":$key,"signedIdentity":{"type":"matchRepository"}}]' \
+           "${POLICY}" > /tmp/policy.json
+        mv /tmp/policy.json "${POLICY}"
+    done
+    echo "Signature rules for: ${SPINS[*]}"
+    jq -e --arg img "ghcr.io/${IMAGE_VENDOR}/${IMAGE_NAME}" '.transports.docker[$img][0].type == "sigstoreSigned"' "${POLICY}"
 fi
 
 # --- No Fedora logos ---------------------------------------------------------

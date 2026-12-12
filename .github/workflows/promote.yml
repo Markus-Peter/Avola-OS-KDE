@@ -14,8 +14,8 @@ on:
       spin:
         description: "Image (spin)"
         type: choice
-        options: [gladsheim-tuxedo-mini]
-        default: gladsheim-tuxedo-mini
+        options: [gladsheim-tuxedo-dx, gladsheim-tuxedo-mini]
+        default: gladsheim-tuxedo-dx
       from:
         description: "Tag or digest to promote (e.g. dev, 45.20261211, sha256:…)"
         required: true

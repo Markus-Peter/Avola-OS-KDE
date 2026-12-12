@@ -16,7 +16,8 @@
 # Files: ~/.local/share/gladsheim/apps/<app>/ and <app>.version; the menu entry
 # ~/.local/share/applications/gladsheim-<app>.desktop has the same name as the
 # image's installer entry, so it replaces it for this user.
-# gladsheim-app-update.timer runs "update all" once a day.
+# gladsheim-app-update.timer runs "update all" once a day (also brew update +
+# upgrade, if Homebrew was set up with gladsheim-brew).
 # (Build time only: gladsheim-app write-menu <dir> < menu.txt writes the
 # installer entries into the image.)
 set -euo pipefail
@@ -236,6 +237,10 @@ case ${cmd} in
             [[ $(installed_version "${app}") == - ]] && continue
             install_app "${app}" 0 || echo "${app}: update failed"
         done
+        # Homebrew (gladsheim-brew), if it was set up – same daily timer
+        if [[ ${1:-all} == all ]] && command -v gladsheim-brew >/dev/null; then
+            gladsheim-brew update || echo "brew: update failed"
+        fi
         ;;
     list)
         for app in "${ALL[@]}"; do printf '%s\t%s\n' "${app}" "$(installed_version "${app}")"; done
