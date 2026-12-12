@@ -413,3 +413,8 @@ before publishing.
 - ghcr.io may make a brand-new image private on its first push; then
   `bootc switch` fails with an authorisation error until it is set to public
   (GitHub → Packages → the image → Package settings).
+- First dx build (run 49017802131, 45.20261212) green on the first try, both
+  spins in parallel. Boot test of dx: tailscaled active, virtqemud.socket
+  active, gladsheim-groups ran, libvirt group present, no tmpfiles errors for
+  the libvirt folders, GPU-memory default correctly did nothing in the VM. Only
+  the known CI-VM failures (bootloader-update, Flathub disk space, mcelog).
