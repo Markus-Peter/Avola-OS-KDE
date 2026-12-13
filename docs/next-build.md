@@ -9,7 +9,7 @@ delete the item here (and this file when it is empty).
   after the first boot of that image shows it.
 - Own start-up splash after login (Yggdrasil logo, theme colours) instead of
   KDE's – KDE shell aa0646c (2026-12-13).
-- Log out / restart / shut down countdown 10 s instead of 30 (2026-12-13).
+- Log out / restart / shut down countdown 5 s instead of 30 (2026-12-13).
 
 Later, not for the next build:
 - A clean-up rule for old builds in the registry that only ever were `dev`.

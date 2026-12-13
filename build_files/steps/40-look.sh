@@ -55,22 +55,22 @@ cat /tmp/lnf.txt
 grep -q 'org.gladsheim.splash' /tmp/lnf.txt
 rm -f /tmp/lnf.txt
 
-# --- Log out / restart / shut down: 10 s countdown instead of 30 ------------------
+# --- Log out / restart / shut down: 5 s countdown instead of 30 ------------------
 # The 30 s are hard-coded in the Look-and-Feel packages' Logout.qml (no
 # setting; KDE's answer is "turn the confirmation off"). Markus wants the
-# screen, just shorter (2026-12-13). Patched in every package that has one, so
+# screen, just shorter: 5 s (2026-12-13). Patched in every package that has one, so
 # it holds whichever global theme is active; the build re-applies it after
 # every Plasma update and fails if the line ever changes.
 mapfile -t LOGOUT < <(find /usr/share/plasma/look-and-feel -path '*/contents/logout/Logout.qml')
 (( ${#LOGOUT[@]} ))
 for f in "${LOGOUT[@]}"; do
     if grep -q 'property real timeout: 30$' "${f}"; then
-        sed -i 's/property real timeout: 30$/property real timeout: 10/' "${f}"
+        sed -i 's/property real timeout: 30$/property real timeout: 5/' "${f}"
     fi
     echo "${f}: $(grep -o 'property real timeout: [0-9]*' "${f}" || echo 'no timeout line')"
 done
-n10=$(grep -l 'property real timeout: 10$' "${LOGOUT[@]}" | wc -l)
-(( n10 > 0 ))
+n5=$(grep -l 'property real timeout: 5$' "${LOGOUT[@]}" | wc -l)
+(( n5 > 0 ))
 if grep -l 'property real timeout: 30$' "${LOGOUT[@]}"; then
     echo "::error::a Logout.qml still has the 30 s countdown"; exit 1
 fi
