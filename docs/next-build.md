@@ -4,8 +4,9 @@ Small changes Markus wants, but not worth a build of their own. Do them
 together with the next build that is started for a better reason, then
 delete the item here (and this file when it is empty).
 
-- (nothing queued – the gladsheim-channel flag fix went into the dx build,
-  2026-12-12)
+- GRUB: no black box after Enter (pushed 2026-12-13 with [skip ci]; comes with
+  the next build, daily or earlier). Markus checks it in the VM: the boot
+  after the first boot of that image shows it.
 
 Later, not for the next build:
 - A clean-up rule for old builds in the registry that only ever were `dev`.
