@@ -66,6 +66,8 @@ jpeg=(-depth 8 -colorspace sRGB -type TrueColor -interlace none -sampling-factor
 sed "s/currentColor/#${accent}/g" "${LOGO}" |
     magick -background "#${bg}" -density 400 svg:- -resize 220x220 -flatten "${jpeg[@]}" "JPEG:${work}/gladsheim/logo.jpg"
 magick -size 8x8 "xc:#${sel}" "${jpeg[@]}" "JPEG:${work}/gladsheim/select_c.jpg"
+# Terminal window (shown while GRUB loads the system): the background colour
+magick -size 8x8 "xc:#${bg}" "${jpeg[@]}" "JPEG:${work}/gladsheim/terminal_box_c.jpg"
 
 cat > "${work}/custom.cfg" <<EOF
 ${MARK} at every boot – edits here are overwritten.
@@ -87,6 +89,10 @@ else
   set theme=\$gladsheim/theme-sb.txt
 fi
 terminal_output gfxterm
+# Text background of that terminal window: the theme's background, not black
+if insmod gfxterm_background; then
+  background_color "#${bg}"
+fi
 export theme
 EOF
 

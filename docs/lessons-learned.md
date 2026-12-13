@@ -208,6 +208,11 @@ project doc `claude/palettes-from-valhalla.md`).
 - GRUB menu timeout: 7 s in Valhalla; **5 s in Gladsheim** (Markus,
   2026-12-08). Logo: the Yggdrasil ring – Markus keeps it as the boot logo
   (themes repo `branding/gladsheim-logo-yggdrasil.svg`). **[in Gladsheim]**
+- **Black box after Enter:** while GRUB loads kernel + initramfs it shows its
+  gfxterm terminal window; a theme without `terminal-*` settings draws it as a
+  black box over the menu (5–10 s in a VM). Fix: terminal window full screen,
+  border 0, `terminal-box` = a JPEG in the background colour, plus
+  `background_color` in custom.cfg (2026-12-13). **[in Gladsheim]**
 - Plymouth splash with own logo: rebuild the initramfs with the base image's own
   dracut arguments. **[in Gladsheim]**
 

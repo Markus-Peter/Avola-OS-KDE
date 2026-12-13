@@ -5,6 +5,17 @@ title-text: ""
 desktop-color: "#@BG@"
 terminal-font: "JetBrains Mono Regular 26"
 
+# After Enter, while GRUB loads the kernel and initramfs (a few seconds in a
+# VM), it shows its terminal window. Without these lines that is a black box
+# over the menu; now it fills the whole screen in the background colour, with
+# no border, until the boot splash takes over.
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+terminal-box: "terminal_box_*.jpg"
+
 # The logo, centred, in the theme's accent colour
 + image {
     left = 50%-110

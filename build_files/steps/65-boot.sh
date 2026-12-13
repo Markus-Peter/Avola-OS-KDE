@@ -43,11 +43,11 @@ T=$(mktemp -d)
 mkdir -p "${T}/grub2"
 sed -e "s#^BOOT=/boot/grub2#BOOT=${T}/grub2#" /usr/libexec/gladsheim-grub-sync > "${T}/sync"
 bash "${T}/sync"
-for f in custom.cfg gladsheim/theme.txt gladsheim/theme-sb.txt gladsheim/logo.jpg gladsheim/select_c.jpg gladsheim/menu.pf2 gladsheim/small.pf2; do
+for f in custom.cfg gladsheim/theme.txt gladsheim/theme-sb.txt gladsheim/logo.jpg gladsheim/select_c.jpg gladsheim/terminal_box_c.jpg gladsheim/menu.pf2 gladsheim/small.pf2; do
     test -s "${T}/grub2/${f}"
 done
 # Fedora's signed GRUB reads baseline JPEG only (no PNG, no progressive JPEG)
-for f in logo select_c; do
+for f in logo select_c terminal_box_c; do
     file "${T}/grub2/gladsheim/${f}.jpg" > "${T}/file.txt"
     grep -F 'JPEG image data' "${T}/file.txt"
     grep -F 'baseline' "${T}/file.txt"
@@ -59,6 +59,7 @@ grep -q '^set timeout=5$' "${T}/grub2/custom.cfg"
 if grep -n '@[A-Z]*@' "${T}/grub2/gladsheim/theme.txt"; then
     echo "::error::theme.txt has unfilled placeholders (above)"; exit 1
 fi
+grep -q '^terminal-box: "terminal_box_\*.jpg"$' "${T}/grub2/gladsheim/theme-sb.txt"   # no black box after Enter
 grub2-script-check "${T}/grub2/custom.cfg"
 # Taking over from a Valhalla system: its custom.cfg and theme folder are replaced
 mkdir -p "${T}/grub2/valhalla"
