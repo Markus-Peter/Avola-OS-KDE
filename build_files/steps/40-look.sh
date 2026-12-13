@@ -43,9 +43,37 @@ for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-b
          /usr/bin/gladsheim-caffeine /usr/bin/gladsheim-remind /usr/bin/gladsheim-tiling \
          /usr/libexec/gladsheim-first-look /usr/share/gladsheim/layouts/top.js \
          /usr/share/gladsheim/layouts/bottom.js /etc/xdg/autostart/gladsheim-first-look.desktop \
-         /usr/share/plasma/plasmoids/org.gladsheim.center/metadata.json; do
+         /usr/share/plasma/plasmoids/org.gladsheim.center/metadata.json \
+         /usr/share/plasma/look-and-feel/org.gladsheim.splash/contents/splash/Splash.qml \
+         /usr/share/gladsheim/branding/gladsheim-logo-yggdrasil.svg; do
     test -e "${f}"
 done
+# Start-up splash after login: Gladsheim's instead of KDE's Breeze splash
+grep -qx 'Theme=org.gladsheim.splash' /etc/xdg/ksplashrc
+kpackagetool6 --type Plasma/LookAndFeel --list --global > /tmp/lnf.txt 2>&1 || true
+cat /tmp/lnf.txt
+grep -q 'org.gladsheim.splash' /tmp/lnf.txt
+rm -f /tmp/lnf.txt
+
+# --- Log out / restart / shut down: 10 s countdown instead of 30 ------------------
+# The 30 s are hard-coded in the Look-and-Feel packages' Logout.qml (no
+# setting; KDE's answer is "turn the confirmation off"). Markus wants the
+# screen, just shorter (2026-12-13). Patched in every package that has one, so
+# it holds whichever global theme is active; the build re-applies it after
+# every Plasma update and fails if the line ever changes.
+mapfile -t LOGOUT < <(find /usr/share/plasma/look-and-feel -path '*/contents/logout/Logout.qml')
+(( ${#LOGOUT[@]} ))
+for f in "${LOGOUT[@]}"; do
+    if grep -q 'property real timeout: 30$' "${f}"; then
+        sed -i 's/property real timeout: 30$/property real timeout: 10/' "${f}"
+    fi
+    echo "${f}: $(grep -o 'property real timeout: [0-9]*' "${f}" || echo 'no timeout line')"
+done
+n10=$(grep -l 'property real timeout: 10$' "${LOGOUT[@]}" | wc -l)
+(( n10 > 0 ))
+if grep -l 'property real timeout: 30$' "${LOGOUT[@]}"; then
+    echo "::error::a Logout.qml still has the 30 s countdown"; exit 1
+fi
 
 # --- Firefox: allow the theme's colour file, Firefox's own start page -------------
 # Firefox ignores the KDE colours; gladsheim-theme (KDE shell) writes the

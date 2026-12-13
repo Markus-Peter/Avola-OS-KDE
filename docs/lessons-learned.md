@@ -423,3 +423,17 @@ before publishing.
   active, gladsheim-groups ran, libvirt group present, no tmpfiles errors for
   the libvirt folders, GPU-memory default correctly did nothing in the VM. Only
   the known CI-VM failures (bootloader-update, Flathub disk space, mcelog).
+
+## Plasma start-up splash and logout countdown (2026-12-13)
+
+- The KDE logo after login is Plasma's splash (KSplash, Breeze look). Removing
+  or replacing it is allowed (KDE's trademark rules only limit using their
+  logo). Gladsheim's own splash is a splash-only Look-and-Feel package in the
+  KDE-shell repo (`org.gladsheim.splash`), set for all users in
+  `/etc/xdg/ksplashrc`; a user's own choice in `~/.config/ksplashrc` wins.
+- The 30 s countdown of the log out / restart / shut down screen is hard-coded
+  (`property real timeout: 30` in each Look-and-Feel package's
+  `contents/logout/Logout.qml`); there is no setting, only "turn the
+  confirmation off". 40-look.sh patches it to 10 s in every package and fails
+  the build if a 30 is left – an image build re-applies it after Plasma
+  updates (on normal distributions such edits are lost with each update).
