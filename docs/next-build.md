@@ -17,3 +17,5 @@ Later, not for the next build:
   AI" entry (card or System Settings).
 - Drop the `gladsheim-tuxedo-mini` spin once dx is mature and tested
   (Markus, 2026-12-12).
+- Power buttons in the Gladsheim Center (log out / restart / shut down at
+  once, `gladsheim-power`) – KDE shell 3ce0d5d (2026-12-14).

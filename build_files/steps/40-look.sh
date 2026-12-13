@@ -41,6 +41,7 @@ for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-b
          /usr/libexec/gladsheim-clip-to-jdownloader \
          /usr/lib/systemd/user/plasma-workspace.target.wants/gladsheim-clip-to-jdownloader.service \
          /usr/bin/gladsheim-caffeine /usr/bin/gladsheim-remind /usr/bin/gladsheim-tiling \
+         /usr/bin/gladsheim-power /usr/share/plasma/plasmoids/org.gladsheim.center/contents/ui/PowerBlock.qml \
          /usr/libexec/gladsheim-first-look /usr/share/gladsheim/layouts/top.js \
          /usr/share/gladsheim/layouts/bottom.js /etc/xdg/autostart/gladsheim-first-look.desktop \
          /usr/share/plasma/plasmoids/org.gladsheim.center/metadata.json \

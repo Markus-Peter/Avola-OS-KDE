@@ -437,3 +437,10 @@ before publishing.
   confirmation off". 40-look.sh patches it to 5 s in every package and fails
   the build if a 30 is left – an image build re-applies it after Plasma
   updates (on normal distributions such edits are lost with each update).
+- **Slow shutdown with an app open:** Plasma 6 asks every window to close and,
+  if one doesn't (a browser, a terminal …), waits and then shows a "blocking
+  logout" notification; after 2 minutes it goes on anyway. Intentional in KDE,
+  not configurable. Gladsheim's answer (Markus, 2026-12-14): `gladsheim-power`
+  (KDE shell) hands shut down / restart / log out straight to systemd – apps
+  still get SIGTERM, only "save changes?" questions are skipped – and the
+  Center card has power buttons for it (click to arm, click again).
