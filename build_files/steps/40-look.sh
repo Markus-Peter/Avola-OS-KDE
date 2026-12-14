@@ -57,22 +57,32 @@ grep -q 'org.gladsheim.splash' /tmp/lnf.txt
 rm -f /tmp/lnf.txt
 
 # --- Log out / restart / shut down: 5 s countdown instead of 30 ------------------
-# The 30 s are hard-coded in the Look-and-Feel packages' Logout.qml (no
+# The 30 s are hard-coded in Plasma's Logout.qml (no
 # setting; KDE's answer is "turn the confirmation off"). Markus wants the
-# screen, just shorter: 5 s (2026-12-13). Patched in every package that has one, so
-# it holds whichever global theme is active; the build re-applies it after
-# every Plasma update and fails if the line ever changes.
-mapfile -t LOGOUT < <(find /usr/share/plasma/look-and-feel -path '*/contents/logout/Logout.qml')
-(( ${#LOGOUT[@]} ))
+# screen, just shorter: 5 s (2026-12-13). Patched in every copy, so it holds
+# whichever global theme is active; the build re-applies it after every Plasma
+# update and fails if the line ever changes.
+# Where the file lives moved: Plasma 5/early 6 in each Look-and-Feel package
+# (look-and-feel/*/contents/logout/), newer Plasma 6 in the desktop shell
+# package (shells/org.kde.plasma.desktop/contents/logout/) – so search all.
+mapfile -t LOGOUT < <(find /usr/share/plasma /usr/share/kwin /usr/share/kwin-wayland \
+                          -path '*logout*' -name 'Logout.qml' 2>/dev/null | sort)
+printf 'Logout screen file: %s\n' "${LOGOUT[@]}"
+if (( ${#LOGOUT[@]} == 0 )); then
+    echo "::error::no Logout.qml found – where does Plasma keep the logout screen now?"
+    find /usr/share/plasma -iname '*logout*' | head -20
+    exit 1
+fi
 for f in "${LOGOUT[@]}"; do
-    if grep -q 'property real timeout: 30$' "${f}"; then
-        sed -i 's/property real timeout: 30$/property real timeout: 5/' "${f}"
-    fi
-    echo "${f}: $(grep -o 'property real timeout: [0-9]*' "${f}" || echo 'no timeout line')"
+    sed -i -E 's/(property (real|int) timeout:) 30$/\1 5/' "${f}"
+    echo "${f}: $(grep -oE 'property (real|int) timeout: [0-9]+' "${f}" || echo 'no timeout line')"
 done
-n5=$(grep -l 'property real timeout: 5$' "${LOGOUT[@]}" | wc -l)
-(( n5 > 0 ))
-if grep -l 'property real timeout: 30$' "${LOGOUT[@]}"; then
+n5=$(grep -lE 'property (real|int) timeout: 5$' "${LOGOUT[@]}" | wc -l)
+if (( n5 == 0 )); then
+    echo "::error::no Logout.qml has the timeout line any more – check how Plasma counts down now"
+    exit 1
+fi
+if grep -lE 'property (real|int) timeout: 30$' "${LOGOUT[@]}"; then
     echo "::error::a Logout.qml still has the 30 s countdown"; exit 1
 fi
 

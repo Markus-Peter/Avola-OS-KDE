@@ -432,8 +432,10 @@ before publishing.
   KDE-shell repo (`org.gladsheim.splash`), set for all users in
   `/etc/xdg/ksplashrc`; a user's own choice in `~/.config/ksplashrc` wins.
 - The 30 s countdown of the log out / restart / shut down screen is hard-coded
-  (`property real timeout: 30` in each Look-and-Feel package's
-  `contents/logout/Logout.qml`); there is no setting, only "turn the
+  (`property real timeout: 30` in `Logout.qml` – in Plasma 5/early 6 under each
+  Look-and-Feel package's `contents/logout/`, in current Plasma 6 under
+  `/usr/share/plasma/shells/org.kde.plasma.desktop/contents/logout/`; the first
+  try only searched look-and-feel and failed the build); there is no setting, only "turn the
   confirmation off". 40-look.sh patches it to 5 s in every package and fails
   the build if a 30 is left – an image build re-applies it after Plasma
   updates (on normal distributions such edits are lost with each update).
