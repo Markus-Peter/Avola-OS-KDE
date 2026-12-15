@@ -481,3 +481,12 @@ before publishing.
 - Testing Plasma QML without Plasma: load the files with PySide6 and stub modules
   (a qmldir `org.kde.plasma.components` that re-exports `QtQuick.Controls`, small
   Kirigami `Units`/`Theme` singletons) – catches binding and id errors before a build.
+
+## Own apps from Linux-Apps (2026-12-15, build 45.20261215.3)
+
+- A compiled app (Bootc Image Switcher, Qt 6 C++/QML) is built in its own Containerfile stage
+  (`linuxapps`: fedora:45 + cmake, gcc-c++, qt6-qtbase-devel, qt6-qtdeclarative-devel), installed
+  with `DESTDIR` into `/out/root` and copied by a step – compiler and headers never reach the image.
+  Runtime needs only Qt 6 QML, which Kinoite already has. Stage adds ~3 min, runs alongside the others.
+- Removing the Runes stage, Kvantum and the Plymouth script plugin: boot in the CI VM went from
+  ~48–51 s to ~35 s (graphical.target 30 s in userspace).
