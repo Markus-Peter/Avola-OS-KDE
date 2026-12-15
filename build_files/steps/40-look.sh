@@ -42,6 +42,22 @@ for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-b
          /usr/share/plasma/plasmoids/org.gladsheim.center/contents/config/main.xml; do
     test -e "${f}"
 done
+# Kvantum – the app-controls engine for downloaded themes (Supernova's Glow style; Markus
+# 2026-12-15: back in). Only the engine: KDE's Breeze stays the app style until a theme
+# switches it (gladsheim-colours). Fedora may split the Qt 6 plugin out → kvantum-qt6.
+dnf5 -y install --setopt=install_weak_deps=False kvantum
+command -v kvantummanager
+find /usr/lib64/qt6/plugins/styles -name '*kvantum*' > /tmp/kv.txt
+if [[ ! -s /tmp/kv.txt ]]; then
+    dnf5 -y install --setopt=install_weak_deps=False kvantum-qt6 || true
+    find /usr/lib64/qt6/plugins/styles -name '*kvantum*' > /tmp/kv.txt
+fi
+cat /tmp/kv.txt
+if [[ ! -s /tmp/kv.txt ]]; then
+    echo "::error::Kvantum has no Qt 6 style plugin – KDE apps could not use a theme's app controls"; exit 1
+fi
+rm -f /tmp/kv.txt
+
 # Default Plasma style: Breeze + the dock-icon halo; splash after login: KDE's own
 grep -qx 'name=gladsheim' /etc/xdg/plasmarc
 test ! -e /usr/share/plasma/look-and-feel/org.gladsheim.splash
