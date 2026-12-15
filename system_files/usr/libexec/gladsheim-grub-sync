@@ -17,7 +17,8 @@ DEST=${BOOT}/gladsheim
 OLD_DEST=${BOOT}/valhalla
 MARK="# Gladsheim: written by gladsheim-grub-sync"
 OLD_MARK="# Valhalla: written by valhalla-grub-sync"
-LOGO=${SRC}/branding/gladsheim-logo-yggdrasil.svg
+# Placeholder "X" while the image is clean KDE (the logo stays in the themes repo)
+LOGO=${SRC}/branding/placeholder-x.svg
 # Machine-wide look settings (Gladsheim Settings writes them with the admin
 # password): boot-look=std1|std2|runes, boot-background=granite|stones
 CONF=/etc/gladsheim/system-look.conf

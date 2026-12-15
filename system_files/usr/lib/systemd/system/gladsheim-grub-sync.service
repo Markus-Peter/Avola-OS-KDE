@@ -1,5 +1,5 @@
 [Unit]
-Description=Gladsheim look for the GRUB boot menu (font, Yggdrasil logo, colours, 5 s timeout)
+Description=Gladsheim look for the GRUB boot menu (font, logo placeholder, colours, 5 s timeout)
 Documentation=file:///usr/libexec/gladsheim-grub-sync
 RequiresMountsFor=/boot /var/lib
 After=local-fs.target

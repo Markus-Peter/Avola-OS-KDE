@@ -25,12 +25,6 @@ COPY build_files/versions.env build_files/krohnkite.sh /src/
 RUN dnf5 -y install --setopt=install_weak_deps=False git nodejs npm \
     && bash /src/krohnkite.sh /out
 
-# The Runes theme parts (KDE-Themery generators in the themes repo, pinned in
-# versions.env). Python, PySide6 and ffmpeg stay in this stage.
-FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS runes
-COPY build_files/versions.env build_files/runes.sh /src/
-RUN bash /src/runes.sh /out
-
 FROM quay.io/fedora-ostree-desktops/${BASE}:${FEDORA_VERSION}
 
 ARG SPIN
@@ -45,7 +39,6 @@ LABEL org.opencontainers.image.description="Gladsheim – Fedora Atomic KDE (${S
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=bind,from=lists,source=/out,target=/lists \
     --mount=type=bind,from=krohnkite,source=/out,target=/krohnkite \
-    --mount=type=bind,from=runes,source=/out,target=/runes \
     --mount=type=cache,dst=/var/cache/libdnf5 \
     --mount=type=tmpfs,dst=/tmp \
     --mount=type=secret,id=GITHUB_TOKEN \

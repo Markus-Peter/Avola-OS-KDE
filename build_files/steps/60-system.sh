@@ -164,7 +164,7 @@ bash "${CTX}/build_files/check-desktop.sh"
 # --- os-release ---------------------------------------------------------------
 # PRETTY_NAME leads with Gladsheim and says what it is based on (Fedora's
 # trademark guidelines allow "based on Fedora"). NAME and ID stay fedora:
-# dnf, bootc and the package repos rely on them. LOGO = the Yggdrasil icon.
+# dnf, bootc and the package repos rely on them. LOGO = the Gladsheim icon (a placeholder "X" for now).
 echo "os-release from the base image:"; cat /usr/lib/os-release
 # Version = Gladsheim's own (Fedora major + build date, from CI) plus the
 # milestone word until 1.0; VERSION_ID stays Fedora's "45" (dnf, repos).

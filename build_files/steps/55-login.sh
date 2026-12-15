@@ -1,12 +1,10 @@
 #!/usr/bin/bash
-# Login screen: SDDM with sddm-astronaut-theme (clock, user + password field,
-# session picker, power buttons) in Gladsheim's colours, with the Yggdrasil
-# logo – instead of Fedora's Plasma Login Manager (Markus's choice,
-# 2026-12-08; if login problems show up, SDDM is the first suspect).
-# Taken over from Valhalla-Hyprland-Tuxedo's 50-login.sh. Unlike there, a
-# theme that doesn't load FAILS the build: the login screen is the point.
-# Runs after 40-look.sh (themes + logo installed); 60-system.sh enables SDDM.
-# Also: the lock screen's backdrop and the default user picture (below).
+# Login screen: SDDM (Wayland) with KDE's own Breeze login theme – clean KDE
+# while the Gladsheim applets are finished (Markus, 2026-12-15: the Runes theme,
+# the colour palettes and the logo are out of the image for now; they stay on
+# GitHub). SDDM instead of Fedora's Plasma Login Manager (Markus's choice,
+# 2026-12-08). A theme that doesn't load FAILS the build.
+# Lock screen and user picture: KDE's own defaults.
 set -euxo pipefail
 
 # shellcheck source=../versions.env
@@ -35,116 +33,15 @@ fi
 grep -rqs '^DisplayServer=wayland' /usr/lib/sddm/sddm.conf.d /etc/sddm.conf.d
 command -v kwin_wayland
 
-# --- Theme, pinned to a commit ---------------------------------------------------
-THEME=/usr/share/sddm/themes/gladsheim
-SRC=/tmp/sddm-astronaut
-git init -q "${SRC}"
-git -C "${SRC}" fetch -q --depth 1 "${SDDM_THEME_REPO}" "${SDDM_THEME_COMMIT}"
-git -C "${SRC}" checkout -q FETCH_HEAD
-test "$(git -C "${SRC}" rev-parse HEAD)" = "${SDDM_THEME_COMMIT}"
-[[ -f ${SRC}/Main.qml ]] || die "unexpected theme layout"
-
-# Only the code and icons – not upstream's wallpapers and videos
-install -d "${THEME}/Themes" "${THEME}/Backgrounds"
-cp -a "${SRC}/Main.qml" "${SRC}/Components" "${SRC}/Assets" "${SRC}/LICENSE" "${THEME}/"
-sed -e 's|^Name=.*|Name=Gladsheim|' \
-    -e 's|^Description=.*|Description=Gladsheim login screen (sddm-astronaut-theme)|' \
-    -e 's|^ConfigFile=.*|ConfigFile=Themes/gladsheim.conf|' \
-    -e '/^Screenshot=/d' \
-    "${SRC}/metadata.desktop" > "${THEME}/metadata.desktop"
-grep -q '^QtVersion=6' "${THEME}/metadata.desktop" || die "theme is not a Qt 6 theme"
-
-# Colours from the default theme
-DEFAULT_SLUG=$(sed -n '2p' /usr/share/gladsheim/themes/index.tsv | cut -f1)
-ENV=/usr/share/gladsheim/themes/env/${DEFAULT_SLUG}-dark.env
-test -f "${ENV}"
-# shellcheck source=/dev/null
-source "${ENV}"
-sed -e "s/@FG@/${FG}/g" -e "s/@BG@/${BG}/g" -e "s/@VIEW@/${VIEW}/g" -e "s/@DIM@/${DIM}/g" \
-    -e "s/@RED@/${RED}/g" -e "s/@ACCENT@/${ACCENT}/g" -e "s/@ACCENT_FG@/${ACCENT_FG}/g" \
-    -e "s/@CARD2@/${CARD2}/g" -e "s/@WALL_HALO@/${WALL_HALO}/g" \
-    "${CTX}/build_files/sddm/gladsheim.conf.in" > "${THEME}/Themes/gladsheim.conf"
-if grep -n '@[A-Z_0-9]*@' "${THEME}/Themes/gladsheim.conf"; then
-    die "unfilled colour placeholders (above)"
+# --- Theme: KDE's Breeze login screen ------------------------------------------------
+if [[ ! -f /usr/share/sddm/themes/breeze/Main.qml ]]; then
+    dnf5 -y install --setopt=install_weak_deps=False sddm-breeze
 fi
-
-# The Yggdrasil logo, large and in the halo colour, between the clock and the
-# name field. (Until build 3 it replaced the small user icon inside the name
-# field, where it was too small to see – VM test 2026-12-08.) The logo SVG
-# draws with currentColor, which Qt renders black, so the copy gets a real
-# colour. LoginForm.qml is patched at a pinned upstream commit; the check
-# below fails the build if upstream's layout ever stops matching.
-LOGO=/usr/share/gladsheim/branding/gladsheim-logo-yggdrasil.svg
-test -f "${LOGO}"
-sed "s/currentColor/${WALL_HALO}/g" "${LOGO}" > "${THEME}/Assets/Logo.svg"
-FORM=${THEME}/Components/LoginForm.qml
-grep -c '^    Input {$' "${FORM}" | grep -qx 1 || die "LoginForm.qml: name field not found where expected"
-awk '
-    $0 == "    Input {" {
-        print "    Image {"
-        print "        id: gladsheimLogo"
-        print "        // Gladsheim: the Yggdrasil logo above the name field"
-        print "        source: Qt.resolvedUrl(\"../Assets/Logo.svg\")"
-        print "        fillMode: Image.PreserveAspectFit"
-        print "        Layout.alignment: Qt.AlignHCenter"
-        print "        Layout.preferredHeight: root.height / 6"
-        print "        Layout.preferredWidth: root.height / 6"
-        print "        Layout.bottomMargin: root.height / 40"
-        print "        sourceSize.width: 512"
-        print "        sourceSize.height: 512"
-        print "        smooth: true"
-        print "    }"
-        print ""
-    }
-    { print }' "${FORM}" > "${FORM}.new"
-mv "${FORM}.new" "${FORM}"
-grep -q 'Assets/Logo.svg' "${FORM}" || die "logo not added to LoginForm.qml"
-
-# Background: the theme's backdrop colours (glow in the middle, dark edges)
-# with the Yggdrasil logo as a big faint watermark in the halo colour, framing
-# clock and form. (1100 px at 16 % was invisible under the form's blur – the
-# blur is now off, see gladsheim.conf.in.)
-magick -size 3840x2160 "radial-gradient:${WALL_GLOW}-${WALL_OUTER}" \
-    \( -background none -density 1200 \
-       \( "${LOGO}" -alpha set \) -fill "${WALL_HALO}" -colorize 100 -resize 1900x1900 \
-       -channel A -evaluate multiply 0.12 +channel \) \
-    -gravity center -composite -quality 90 "${THEME}/Backgrounds/gladsheim.jpg" \
-    || die "background not drawn"
-identify "${THEME}/Backgrounds/gladsheim.jpg"
-
-# --- Lock screen (Plasma's own, after idle or Meta+L) ------------------------------
-# Same backdrop as the login screen instead of the desktop wallpaper; its
-# colours follow the user's theme by themselves. Plus the Yggdrasil logo as
-# the default user picture: gold on a dark disc, set at the first login by
-# gladsheim-first-look (KDE shell) for users without a picture.
-install -Dm644 "${THEME}/Backgrounds/gladsheim.jpg" /usr/share/gladsheim/backgrounds/gladsheim-login.jpg
-cat > /etc/xdg/kscreenlockerrc <<'EOF'
-[Greeter]
-WallpaperPlugin=org.kde.image
-
-[Greeter][Wallpaper][org.kde.image][General]
-Image=file:///usr/share/gladsheim/backgrounds/gladsheim-login.jpg
-PreviewImage=file:///usr/share/gladsheim/backgrounds/gladsheim-login.jpg
-EOF
-magick -size 512x512 xc:none -fill "${BG}" -draw "circle 256,256 256,2" \
-    \( -background none -density 600 "${THEME}/Assets/Logo.svg" -resize 340x340 \) \
-    -gravity center -composite "PNG32:/usr/share/gladsheim/branding/gladsheim-avatar.png" \
-    || die "user picture not drawn"
-identify /usr/share/gladsheim/branding/gladsheim-avatar.png
-
-# --- Runes login screens (themes repo, three levels; built in the runes stage) ---
-# std1 is the default (Markus, 2026-12-14); dark only. The astronaut-based
-# "gladsheim" theme above stays installed as a fallback and for the lock
-# screen backdrop and user picture.
-for d in /usr/share/gladsheim/runes/sddm/*/; do
-    id=$(basename "${d}")
-    rm -rf "/usr/share/sddm/themes/${id}"
-    cp -r "${d%/}" "/usr/share/sddm/themes/${id}"
-    chmod -R u=rwX,go=rX "/usr/share/sddm/themes/${id}"
-    grep -q '^QtVersion=6' "/usr/share/sddm/themes/${id}/metadata.desktop" || die "${id} is not a Qt 6 theme"
-done
-LOGIN_THEME=runes-login-std1
-test -f "/usr/share/sddm/themes/${LOGIN_THEME}/Main.qml"
+THEME=/usr/share/sddm/themes/breeze
+test -f "${THEME}/Main.qml"
+LOGIN_THEME=breeze
+# No Gladsheim lock-screen backdrop or user picture any more – KDE's own
+rm -f /etc/xdg/kscreenlockerrc
 
 # --- Load test: SDDM's greeter in test mode, without a screen ---------------------
 # A theme with an error makes the greeter log "Fallback to embedded theme"; a
@@ -174,9 +71,6 @@ load_test() { # <theme dir>
     echo "Login theme ${dir} loaded in SDDM's test mode without errors"
 }
 load_test "${THEME}"
-for d in /usr/share/sddm/themes/runes-login-*; do
-    load_test "${d}"
-done
 
 # --- Activate ----------------------------------------------------------------------
 install -d /etc/sddm.conf.d
@@ -210,6 +104,5 @@ if grep -rqs -E '^\s*User=plasma-setup' /etc/sddm.conf /etc/sddm.conf.d /usr/lib
     die "an SDDM config still logs in as plasma-setup"
 fi
 
-bash "${CTX}/build_files/component.sh" sddm-theme "${THEME}"
-rm -rf "${SRC}" /tmp/sddm-test-runtime /tmp/sddm-test.log
+rm -rf /tmp/sddm-test-runtime /tmp/sddm-test.log
 echo "Login theme '${LOGIN_THEME}' activated"

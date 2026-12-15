@@ -1,7 +1,10 @@
 #!/usr/bin/bash
-# The Gladsheim look: themes (Markus-Peter/themes) and the KDE shell
-# (Markus-Peter/Gladsheim-KDE-shell), each at the commit pinned in
-# versions.env, plus the defaults every new user starts with.
+# The Gladsheim look: the KDE shell (Markus-Peter/Gladsheim-KDE-shell, at the
+# commit pinned in versions.env) plus the defaults every new user starts with.
+# Clean KDE for now (Markus 2026-12-15): KDE's Breeze colours and styles; the
+# Runes theme, the colour palettes and the logo are out of the image while the
+# applets are finished – they stay in Markus-Peter/themes for later. Kept: the
+# halo around the dock icons (the shell's "gladsheim" Plasma style).
 set -euxo pipefail
 
 # shellcheck source=../versions.env
@@ -14,83 +17,7 @@ fetch() { # <repo url> <commit> <dir>
     git -C "$3" checkout -q FETCH_HEAD
     test "$(git -C "$3" rev-parse HEAD)" = "$2"
 }
-fetch "${THEMES_REPO}" "${THEMES_COMMIT}" /tmp/themes
 fetch "${KDE_SHELL_REPO}" "${KDE_SHELL_COMMIT}" /tmp/kde-shell
-
-# --- Themes ---------------------------------------------------------------------
-DIST=/tmp/themes/dist
-mkdir -p /usr/share/gladsheim/themes /usr/share/color-schemes /usr/share/konsole
-cp -a "${DIST}/." /usr/share/gladsheim/themes/
-install -m644 "${DIST}"/kde/*.colors /usr/share/color-schemes/
-install -m644 "${DIST}"/konsole/*.colorscheme /usr/share/konsole/
-
-# The Yggdrasil logo (boot menu, boot splash, os-release LOGO icon)
-install -Dm644 /tmp/themes/branding/gladsheim-logo-yggdrasil.svg \
-    /usr/share/gladsheim/branding/gladsheim-logo-yggdrasil.svg
-install -Dm644 /tmp/themes/branding/gladsheim-logo-yggdrasil.svg \
-    /usr/share/icons/hicolor/scalable/apps/gladsheim-logo.svg
-
-# --- The Runes theme parts (built in the Containerfile's runes stage) -------------
-# Every part in three levels (std1 / std2 / runes); pack.json is the map the
-# KDE shell (gladsheim-theme) reads to apply them. Login (SDDM, 55-login.sh) and
-# boot splash (Plymouth, 65-boot.sh) are installed by their own steps; the boot
-# menu themes go to /usr/share/gladsheim/grub/runes for gladsheim-grub-sync.
-R=/runes/parts
-test -f /runes/pack.json
-install -Dm644 /runes/pack.json /usr/share/gladsheim/packs/runes/pack.json
-put() { # <from dir> <to dir>: copy every theme folder, readable for all
-    local d
-    install -d "$2"
-    for d in "$1"/*/; do
-        rm -rf "$2/$(basename "${d}")"
-        cp -r "${d%/}" "$2/"
-    done
-    chmod -R u=rwX,go=rX "$2"
-}
-install -m644 "${R}"/colours/*.colors /usr/share/color-schemes/
-put "${R}/plasma"  /usr/share/plasma/desktoptheme
-put "${R}/aurorae" /usr/share/aurorae/themes
-put "${R}/kvantum" /usr/share/Kvantum
-put "${R}/cursors" /usr/share/icons
-put "${R}/sounds"  /usr/share/sounds
-put "${R}/lock"    /usr/share/plasma/look-and-feel
-put "${R}/splash"  /usr/share/plasma/look-and-feel
-put "${R}/grub"    /usr/share/gladsheim/grub/runes
-install -d /usr/share/gladsheim/runes
-cp -r "${R}/sddm" "${R}/plymouth" /usr/share/gladsheim/runes/
-# Kvantum (the app-controls part) – the engine switches it on per level
-dnf5 -y install --setopt=install_weak_deps=False kvantum
-command -v kvantummanager
-find /usr/lib64/qt6/plugins/styles -name '*kvantum*' > /tmp/kv.txt
-if [[ ! -s /tmp/kv.txt ]]; then   # some Fedora releases split the Qt 6 plugin out
-    dnf5 -y install --setopt=install_weak_deps=False kvantum-qt6 || true
-    find /usr/lib64/qt6/plugins/styles -name '*kvantum*' > /tmp/kv.txt
-fi
-cat /tmp/kv.txt
-if [[ ! -s /tmp/kv.txt ]]; then
-    echo "::error::Kvantum has no Qt 6 style plugin – KDE apps could not use the Runes app controls"; exit 1
-fi
-rm -f /tmp/kv.txt
-# Spot checks, one per part
-for f in /usr/share/color-schemes/GladsheimDarkThemeText.colors \
-         /usr/share/plasma/desktoptheme/runes-smooth/metadata.json \
-         /usr/share/plasma/desktoptheme/runes-dark/metadata.json \
-         /usr/share/aurorae/themes/runes-stone-gladsheim-dark/decoration.svg \
-         /usr/share/Kvantum/runes-smooth-gladsheim-dark/runes-smooth-gladsheim-dark.kvconfig \
-         /usr/share/icons/runes-cursor-glow-gladsheim-dark/index.theme \
-         /usr/share/sounds/runes-horn/index.theme /usr/share/sounds/runes-glass/index.theme \
-         /usr/share/plasma/look-and-feel/runes-lock-std1/metadata.json \
-         /usr/share/plasma/look-and-feel/runes-afterlogin-std2/contents/splash/Splash.qml \
-         /usr/share/gladsheim/grub/runes/runes-grub-std1/theme.txt \
-         /usr/share/gladsheim/runes/sddm/runes-login-std1/Main.qml \
-         /usr/share/gladsheim/runes/plymouth/runes-splash-std2/runes-splash-std2.script; do
-    test -e "${f}"
-done
-du -sh /usr/share/Kvantum /usr/share/aurorae/themes /usr/share/gladsheim/grub/runes /usr/share/gladsheim/runes || true
-
-DEFAULT_ID=$(sed -n '2p' "${DIST}/index.tsv" | cut -f3)
-echo "Default theme: ${DEFAULT_ID}"
-test -f "/usr/share/color-schemes/${DEFAULT_ID}.colors"
 
 # --- KDE shell --------------------------------------------------------------------
 bash /tmp/kde-shell/install.sh /
@@ -108,11 +35,14 @@ for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-b
          /usr/share/plasma/plasmoids/org.gladsheim.settings/contents/ui/Panel.qml \
          /usr/bin/gladsheim-wallpaper /usr/libexec/gladsheim-system-look \
          /usr/share/plasma/plasmoids/org.gladsheim.meters/contents/ui/Panel.qml \
-         /usr/share/gladsheim/branding/gladsheim-logo-yggdrasil.svg; do
+         /usr/share/plasma/desktoptheme/gladsheim/widgets/tasks.svg /etc/xdg/plasmarc; do
     test -e "${f}"
 done
-# The old Gladsheim splash is gone (replaced by the Runes one)
+# Default Plasma style: Breeze + the dock-icon halo; splash after login: KDE's own
+grep -qx 'name=gladsheim' /etc/xdg/plasmarc
 test ! -e /usr/share/plasma/look-and-feel/org.gladsheim.splash
+test ! -e /etc/xdg/ksplashrc
+test ! -e /usr/share/gladsheim/themes   # no colour palettes → gladsheim-theme uses Breeze
 # Background "Bing of the day" (Gladsheim Settings) is KDE's Picture of the Day wallpaper
 if [[ ! -d /usr/share/plasma/wallpapers/org.kde.potd ]]; then
     dnf5 -y install --setopt=install_weak_deps=False kdeplasma-addons
@@ -126,13 +56,6 @@ find /usr/lib64/qt6/qml/org/kde/ksysguard/sensors -name qmldir | grep -q .
 command -v ksystemstats || test -x /usr/libexec/ksystemstats || find /usr -name 'ksystemstats*' -type f | grep -q .
 # Gladsheim Settings asks for the admin password through pkexec (polkit)
 command -v pkexec
-# Start-up splash after login: the Runes one (std2) instead of KDE's Breeze splash
-grep -qx 'Theme=runes-afterlogin-std2' /etc/xdg/ksplashrc
-kpackagetool6 --type Plasma/LookAndFeel --list --global > /tmp/lnf.txt 2>&1 || true
-cat /tmp/lnf.txt
-grep -q 'runes-afterlogin-std2' /tmp/lnf.txt
-grep -q 'runes-lock-std1' /tmp/lnf.txt
-rm -f /tmp/lnf.txt
 
 # --- Log out / restart / shut down: 5 s countdown instead of 30 ------------------
 # The 30 s are hard-coded in Plasma's Logout.qml (no
@@ -164,7 +87,7 @@ if grep -lE 'property (real|int) timeout: 30$' "${LOGOUT[@]}"; then
     echo "::error::a Logout.qml still has the 30 s countdown"; exit 1
 fi
 
-# --- Firefox: allow the theme's colour file, Firefox's own start page -------------
+# --- Firefox: allow a colour file (for when colour themes come back), Firefox's own start page
 # Firefox ignores the KDE colours; gladsheim-theme (KDE shell) writes the
 # palette into userChrome.css/userContent.css of each profile, which Firefox
 # only reads with this pref. Home page: Firefox Home instead of Fedora's start
@@ -214,13 +137,8 @@ chmod -R u=rwX,go=rX /usr/share/kwin/scripts/krohnkite
 test -f /usr/share/kwin/scripts/krohnkite/contents/code/script.js
 
 # --- Defaults for every user ---------------------------------------------------------
-# Colours: the default scheme's colours in the system kdeglobals, so even the
-# very first login (before gladsheim-first-look runs) is in Gladsheim blue
-{
-    grep -v -E '^(Name|ColorScheme)=' "/usr/share/color-schemes/${DEFAULT_ID}.colors" \
-        | sed "s/^\[General\]$/[General]\nColorScheme=${DEFAULT_ID}/"
-} > /etc/xdg/kdeglobals
-grep -q "^ColorScheme=${DEFAULT_ID}$" /etc/xdg/kdeglobals
+# Colours: KDE's own Breeze (no Gladsheim kdeglobals any more)
+rm -f /etc/xdg/kdeglobals
 
 # Window buttons right (Windows style), 4 workspaces in a row
 cat > /etc/xdg/kwinrc <<'EOF'
@@ -233,10 +151,11 @@ Number=4
 Rows=1
 EOF
 
-# Konsole: the Gladsheim profile with the default colours
+# Konsole: the Gladsheim profile (used by the terminal table) in KDE's Breeze colours
+install -d /usr/share/konsole
 cat > /usr/share/konsole/Gladsheim.profile <<EOF
 [Appearance]
-ColorScheme=${DEFAULT_ID}
+ColorScheme=Breeze
 
 [General]
 Name=Gladsheim
@@ -245,6 +164,6 @@ EOF
 printf '[Desktop Entry]\nDefaultProfile=Gladsheim.profile\n' > /etc/xdg/konsolerc
 
 # What went into the image
-echo "themes ${THEMES_COMMIT}" > /usr/share/gladsheim/look-versions
-echo "kde-shell ${KDE_SHELL_COMMIT}" >> /usr/share/gladsheim/look-versions
-rm -rf /tmp/themes /tmp/kde-shell
+install -d /usr/share/gladsheim
+echo "kde-shell ${KDE_SHELL_COMMIT}" > /usr/share/gladsheim/look-versions
+rm -rf /tmp/kde-shell
