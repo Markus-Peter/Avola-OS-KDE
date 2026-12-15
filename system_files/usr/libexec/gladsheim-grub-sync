@@ -65,7 +65,9 @@ if [[ -f ${RTHEME}/theme.txt && -f ${SRC}/grub/fonts/unicode.pf2 ]]; then
     # The background choice: the picture and the matching terminal-window colour
     cp "${work}/gladsheim/background-${background}.jpg" "${work}/gladsheim/background.jpg"
     cp "${work}/gladsheim/terminal_box_c-${background}.jpg" "${work}/gladsheim/terminal_box_c.jpg"
-    cp "${SRC}/grub/fonts/unicode.pf2" "${work}/gladsheim/"
+    # GRUB fonts: Unifont plus the big menu fonts, so a theme may use any of
+    # "Unifont Regular 16", "Adwaita Sans Regular 36", "JetBrains Mono Regular 26"
+    cp "${SRC}"/grub/fonts/*.pf2 "${work}/gladsheim/"
     # Text background of GRUB's loading window = the background's mean colour
     bg=$(magick "${work}/gladsheim/terminal_box_c.jpg" -scale '1x1!' -format '%[hex:u.p{0,0}]' info: \
         | tr 'A-F' 'a-f' | cut -c1-6)
@@ -83,6 +85,8 @@ insmod jpeg
 set gladsheim=\$prefix/gladsheim
 # With Secure Boot, signed GRUB refuses this unsigned font and uses its own.
 loadfont \$gladsheim/unicode.pf2
+loadfont \$gladsheim/menu.pf2
+loadfont \$gladsheim/small.pf2
 # The Runes boot menus are laid out for 1920x1080
 set gfxmode=1920x1080,auto
 set theme=\$gladsheim/theme.txt

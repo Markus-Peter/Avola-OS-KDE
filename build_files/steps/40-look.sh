@@ -105,9 +105,20 @@ for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-b
          /usr/share/plasma/plasmoids/org.gladsheim.center/metadata.json \
          /usr/bin/gladsheim-look /usr/share/plasma/wallpapers/org.gladsheim.desktop/metadata.json \
          /usr/libexec/gladsheim-claude-tab /usr/share/applications/gladsheim-claude-cli.desktop \
+         /usr/share/plasma/plasmoids/org.gladsheim.settings/contents/ui/Panel.qml \
+         /usr/bin/gladsheim-wallpaper /usr/libexec/gladsheim-system-look \
          /usr/share/gladsheim/branding/gladsheim-logo-yggdrasil.svg; do
     test -e "${f}"
 done
+# The old Gladsheim splash is gone (replaced by the Runes one)
+test ! -e /usr/share/plasma/look-and-feel/org.gladsheim.splash
+# Background "Bing of the day" (Gladsheim Settings) is KDE's Picture of the Day wallpaper
+if [[ ! -d /usr/share/plasma/wallpapers/org.kde.potd ]]; then
+    dnf5 -y install --setopt=install_weak_deps=False kdeplasma-addons
+fi
+test -d /usr/share/plasma/wallpapers/org.kde.potd
+# Gladsheim Settings asks for the admin password through pkexec (polkit)
+command -v pkexec
 # Start-up splash after login: the Runes one (std2) instead of KDE's Breeze splash
 grep -qx 'Theme=runes-afterlogin-std2' /etc/xdg/ksplashrc
 kpackagetool6 --type Plasma/LookAndFeel --list --global > /tmp/lnf.txt 2>&1 || true
