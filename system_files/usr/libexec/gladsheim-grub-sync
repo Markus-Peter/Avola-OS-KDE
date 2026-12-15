@@ -18,6 +18,10 @@ OLD_DEST=${BOOT}/valhalla
 MARK="# Gladsheim: written by gladsheim-grub-sync"
 OLD_MARK="# Valhalla: written by valhalla-grub-sync"
 LOGO=${SRC}/branding/gladsheim-logo-yggdrasil.svg
+# Machine-wide look settings (Gladsheim Settings writes them with the admin
+# password): boot-look=std1|std2|runes, boot-background=granite|stones
+CONF=/etc/gladsheim/system-look.conf
+RUNES=${SRC}/grub/runes
 
 if [[ ! -d ${BOOT} ]]; then
     echo "gladsheim-grub-sync: no ${BOOT}, not a GRUB system – nothing to do"
@@ -44,6 +48,53 @@ dim=$(mix "${fg}" "${bg}" 0)$(mix "${fg}" "${bg}" 2)$(mix "${fg}" "${bg}" 4)
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 mkdir -p "${work}/gladsheim"
+
+# --- Runes boot menus (themes repo, three levels) --------------------------------
+look=std1 background=granite
+if [[ -r ${CONF} ]]; then
+    while IFS='=' read -r key value; do
+        case ${key} in
+            boot-look) [[ ${value} =~ ^(std1|std2|runes)$ ]] && look=${value} ;;
+            boot-background) [[ ${value} =~ ^(granite|stones)$ ]] && background=${value} ;;
+        esac
+    done < "${CONF}"
+fi
+RTHEME=${RUNES}/runes-grub-${look}
+if [[ -f ${RTHEME}/theme.txt && -f ${SRC}/grub/fonts/unicode.pf2 ]]; then
+    cp -r "${RTHEME}/." "${work}/gladsheim/"
+    # The background choice: the picture and the matching terminal-window colour
+    cp "${work}/gladsheim/background-${background}.jpg" "${work}/gladsheim/background.jpg"
+    cp "${work}/gladsheim/terminal_box_c-${background}.jpg" "${work}/gladsheim/terminal_box_c.jpg"
+    cp "${SRC}/grub/fonts/unicode.pf2" "${work}/gladsheim/"
+    # Text background of GRUB's loading window = the background's mean colour
+    bg=$(magick "${work}/gladsheim/terminal_box_c.jpg" -scale '1x1!' -format '%[hex:u.p{0,0}]' info: \
+        | tr 'A-F' 'a-f' | cut -c1-6)
+    [[ ${bg} =~ ^[0-9a-f]{6}$ ]] || bg=242731
+    accent=e8c35a
+    cat > "${work}/custom.cfg" <<EOF
+${MARK} at every boot – edits here are overwritten.
+# Remove /boot/grub2/custom.cfg and disable gladsheim-grub-sync.service for Fedora's look.
+# Runes boot menu: ${look}, background ${background}
+set timeout=5
+set timeout_style=menu
+insmod all_video
+insmod gfxterm
+insmod jpeg
+set gladsheim=\$prefix/gladsheim
+# With Secure Boot, signed GRUB refuses this unsigned font and uses its own.
+loadfont \$gladsheim/unicode.pf2
+# The Runes boot menus are laid out for 1920x1080
+set gfxmode=1920x1080,auto
+set theme=\$gladsheim/theme.txt
+terminal_output gfxterm
+# Text background of that terminal window: the background's mean colour, not black
+if insmod gfxterm_background; then
+  background_color "#${bg}"
+fi
+export theme
+EOF
+else
+# --- Classic Gladsheim boot menu (logo, big fonts) – used when the Runes files are missing
 cp "${SRC}"/grub/fonts/*.pf2 "${work}/gladsheim/"
 sed -e "s/@BG@/${bg}/g" -e "s/@FG@/${fg}/g" -e "s/@ACCENT@/${accent}/g" -e "s/@DIM@/${dim}/g" \
     "${SRC}/grub/theme.txt.in" > "${work}/gladsheim/theme.txt"
@@ -95,6 +146,7 @@ if insmod gfxterm_background; then
 fi
 export theme
 EOF
+fi
 
 own_cfg=1
 if [[ -f ${BOOT}/custom.cfg ]] && ! grep -qF "${MARK}" "${BOOT}/custom.cfg" \
@@ -134,4 +186,4 @@ if (( own_cfg )); then
     mv -f "${BOOT}/custom.cfg.new" "${BOOT}/custom.cfg"
 fi
 sync -f "${BOOT}"
-echo "gladsheim-grub-sync: GRUB look updated (background ${bg}, accent ${accent})"
+echo "gladsheim-grub-sync: GRUB look updated (look ${look}, background ${background}, colour ${bg})"

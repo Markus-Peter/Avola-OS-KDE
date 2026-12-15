@@ -14,7 +14,8 @@ test -f "${LOGO}"
 # format; gladsheim-grub-sync copies them to /boot at boot.
 # ImageMagick stays in the image: gladsheim-grub-sync draws the logo at boot.
 dnf5 -y install --setopt=install_weak_deps=False grub2-tools-extra ImageMagick file python3 \
-    adwaita-sans-fonts jetbrains-mono-fonts plymouth-plugin-two-step plymouth-theme-spinner
+    adwaita-sans-fonts jetbrains-mono-fonts plymouth-plugin-two-step plymouth-theme-spinner \
+    plymouth-plugin-script
 test -f /usr/share/fonts/adwaita-sans-fonts/AdwaitaSans-Regular.ttf
 test -f /usr/share/fonts/jetbrains-mono-fonts/JetBrainsMono-Regular.otf
 G=/usr/share/gladsheim/grub
@@ -33,15 +34,65 @@ for path, want in zip(args[::2], args[1::2]):
         sys.exit(f"::error::{path} is '{name}', theme.txt.in expects '{want}'")
     print(f"{path}: {name}")
 EOF
+# The Runes boot menus (40-look.sh put them in ${G}/runes) use GRUB's Unifont
+UNI=$(find /usr/share/grub /usr/share/grub2 -name unicode.pf2 2>/dev/null | head -n1 || true)
+if [[ -z ${UNI} ]]; then
+    echo "::error::no unicode.pf2 (GRUB's Unifont) in the image – the Runes boot menus need it"; exit 1
+fi
+install -m644 "${UNI}" "${G}/fonts/unicode.pf2"
+python3 - "${G}/fonts/unicode.pf2" <<'EOF'
+import sys
+data = open(sys.argv[1], "rb").read()
+i = data.find(b"NAME")
+name = data[i + 8:i + 8 + int.from_bytes(data[i + 4:i + 8], "big") - 1].decode()
+print(f"unicode.pf2: {name}")
+if name != "Unifont Regular 16":
+    sys.exit(f"::error::unicode.pf2 is '{name}', the Runes themes expect 'Unifont Regular 16'")
+EOF
+for t in std1 std2 runes; do
+    test -f "${G}/runes/runes-grub-${t}/theme.txt"
+    grep -q '"Unifont Regular 16"' "${G}/runes/runes-grub-${t}/theme.txt"
+    grep -q '^terminal-box: "terminal_box_\*.jpg"$' "${G}/runes/runes-grub-${t}/theme.txt"   # no black box after Enter
+done
 grep -q '"Adwaita Sans Regular 36"' "${G}/theme.txt.in"
 grep -q '"JetBrains Mono Regular 26"' "${G}/theme.txt.in"
 chmod 0755 /usr/libexec/gladsheim-grub-sync
 systemctl enable gladsheim-grub-sync.service
 
-# A trial run of the renderer against a scratch /boot proves the theme renders
+# A trial run of the renderer against a scratch /boot proves the theme renders.
+# 1) The default: Runes boot menu std1 on granite
 T=$(mktemp -d)
 mkdir -p "${T}/grub2"
-sed -e "s#^BOOT=/boot/grub2#BOOT=${T}/grub2#" /usr/libexec/gladsheim-grub-sync > "${T}/sync"
+sed -e "s#^BOOT=/boot/grub2#BOOT=${T}/grub2#" -e "s#^CONF=/etc/gladsheim/system-look.conf#CONF=${T}/look.conf#" \
+    /usr/libexec/gladsheim-grub-sync > "${T}/sync"
+bash "${T}/sync"
+grep -q '^# Runes boot menu: std1, background granite$' "${T}/grub2/custom.cfg"
+for f in custom.cfg gladsheim/theme.txt gladsheim/background.jpg gladsheim/terminal_box_c.jpg gladsheim/sel_c.jpg gladsheim/unicode.pf2; do
+    test -s "${T}/grub2/${f}"
+done
+for f in "${T}"/grub2/gladsheim/*.jpg; do
+    file "${f}" > "${T}/file.txt"
+    grep -F 'JPEG image data' "${T}/file.txt"
+    grep -F 'baseline' "${T}/file.txt"
+done
+if grep -n '\.png' "${T}/grub2/gladsheim/theme.txt"; then
+    echo "::error::the Runes theme.txt uses a PNG – Fedora's signed GRUB can't read it"; exit 1
+fi
+grep -q '^set timeout=5$' "${T}/grub2/custom.cfg"
+grep -qE '^  background_color "#[0-9a-f]{6}"$' "${T}/grub2/custom.cfg"
+grub2-script-check "${T}/grub2/custom.cfg"
+# 2) The other background and the carved level
+printf 'boot-look=runes\nboot-background=stones\n' > "${T}/look.conf"
+bash "${T}/sync"
+grep -q '^# Runes boot menu: runes, background stones$' "${T}/grub2/custom.cfg"
+cmp "${T}/grub2/gladsheim/background.jpg" "${G}/runes/runes-grub-runes/background-stones.jpg"
+cmp "${T}/grub2/gladsheim/terminal_box_c.jpg" "${G}/runes/runes-grub-runes/terminal_box_c-stones.jpg"
+rm -rf "${T}"
+# 3) The classic Gladsheim theme, used if the Runes files were missing
+T=$(mktemp -d)
+mkdir -p "${T}/grub2"
+sed -e "s#^BOOT=/boot/grub2#BOOT=${T}/grub2#" -e "s#^RUNES=.*#RUNES=${T}/no-runes#" \
+    /usr/libexec/gladsheim-grub-sync > "${T}/sync"
 bash "${T}/sync"
 for f in custom.cfg gladsheim/theme.txt gladsheim/theme-sb.txt gladsheim/logo.jpg gladsheim/select_c.jpg gladsheim/terminal_box_c.jpg gladsheim/menu.pf2 gladsheim/small.pf2; do
     test -s "${T}/grub2/${f}"
@@ -86,8 +137,19 @@ sed -E \
     "${SPINNER}/spinner.plymouth" > "${P}/gladsheim.plymouth"
 grep -qx 'ModuleName=two-step' "${P}/gladsheim.plymouth"
 grep -qx "ImageDir=${P}" "${P}/gladsheim.plymouth"
-plymouth-set-default-theme gladsheim
-test "$(plymouth-set-default-theme)" = gladsheim
+# The Runes boot splashes (three levels, script themes); std2 is the default.
+# Switching needs all three in the initramfs plus a kernel argument – not yet
+# (to check in the VM), so the splash is fixed at std2 per image for now.
+for d in /usr/share/gladsheim/runes/plymouth/*/; do
+    id=$(basename "${d}")
+    rm -rf "/usr/share/plymouth/themes/${id}"
+    cp -r "${d%/}" "/usr/share/plymouth/themes/${id}"
+    chmod -R u=rwX,go=rX "/usr/share/plymouth/themes/${id}"
+    test -f "/usr/share/plymouth/themes/${id}/${id}.plymouth"
+done
+test -f /usr/lib64/plymouth/script.so
+plymouth-set-default-theme runes-splash-std2
+test "$(plymouth-set-default-theme)" = runes-splash-std2
 
 # The splash lives in the initramfs: rebuild it (one kernel in the image),
 # with the same arguments the base image used (lsinitrd shows them)
@@ -98,13 +160,15 @@ dracut --reproducible --add ostree --no-hostonly --kver "${KVER}" \
     -f "/usr/lib/modules/${KVER}/initramfs.img"
 chmod 0644 "/usr/lib/modules/${KVER}/initramfs.img"
 lsinitrd "/usr/lib/modules/${KVER}/initramfs.img" > /tmp/initrd-list.txt
-grep -q 'usr/share/plymouth/themes/gladsheim/watermark.png' /tmp/initrd-list.txt
+grep -q 'usr/share/plymouth/themes/runes-splash-std2/runes-splash-std2.script' /tmp/initrd-list.txt
+grep -q 'usr/share/plymouth/themes/runes-splash-std2/logo.png' /tmp/initrd-list.txt
+grep -q 'plymouth/script.so' /tmp/initrd-list.txt
 grep -q 'etc/plymouth/plymouthd.conf' /tmp/initrd-list.txt
 # The TUXEDO modules must still be there after the rebuild
 if [[ ${HARDWARE} == tuxedo ]]; then
     modinfo -k "${KVER}" tuxedo_keyboard >/dev/null
 fi
-echo "boot splash: gladsheim theme in initramfs for ${KVER}"
+echo "boot splash: runes-splash-std2 in initramfs for ${KVER}"
 
 # --- Cleanup (60-system.sh cleaned up before this step ran) -------------------
 dnf5 clean all

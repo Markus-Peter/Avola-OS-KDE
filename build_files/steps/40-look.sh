@@ -30,6 +30,64 @@ install -Dm644 /tmp/themes/branding/gladsheim-logo-yggdrasil.svg \
 install -Dm644 /tmp/themes/branding/gladsheim-logo-yggdrasil.svg \
     /usr/share/icons/hicolor/scalable/apps/gladsheim-logo.svg
 
+# --- The Runes theme parts (built in the Containerfile's runes stage) -------------
+# Every part in three levels (std1 / std2 / runes); pack.json is the map the
+# KDE shell (gladsheim-theme) reads to apply them. Login (SDDM, 55-login.sh) and
+# boot splash (Plymouth, 65-boot.sh) are installed by their own steps; the boot
+# menu themes go to /usr/share/gladsheim/grub/runes for gladsheim-grub-sync.
+R=/runes/parts
+test -f /runes/pack.json
+install -Dm644 /runes/pack.json /usr/share/gladsheim/packs/runes/pack.json
+put() { # <from dir> <to dir>: copy every theme folder, readable for all
+    local d
+    install -d "$2"
+    for d in "$1"/*/; do
+        rm -rf "$2/$(basename "${d}")"
+        cp -r "${d%/}" "$2/"
+    done
+    chmod -R u=rwX,go=rX "$2"
+}
+install -m644 "${R}"/colours/*.colors /usr/share/color-schemes/
+put "${R}/plasma"  /usr/share/plasma/desktoptheme
+put "${R}/aurorae" /usr/share/aurorae/themes
+put "${R}/kvantum" /usr/share/Kvantum
+put "${R}/cursors" /usr/share/icons
+put "${R}/sounds"  /usr/share/sounds
+put "${R}/lock"    /usr/share/plasma/look-and-feel
+put "${R}/splash"  /usr/share/plasma/look-and-feel
+put "${R}/grub"    /usr/share/gladsheim/grub/runes
+install -d /usr/share/gladsheim/runes
+cp -r "${R}/sddm" "${R}/plymouth" /usr/share/gladsheim/runes/
+# Kvantum (the app-controls part) – the engine switches it on per level
+dnf5 -y install --setopt=install_weak_deps=False kvantum
+command -v kvantummanager
+find /usr/lib64/qt6/plugins/styles -name '*kvantum*' > /tmp/kv.txt
+if [[ ! -s /tmp/kv.txt ]]; then   # some Fedora releases split the Qt 6 plugin out
+    dnf5 -y install --setopt=install_weak_deps=False kvantum-qt6 || true
+    find /usr/lib64/qt6/plugins/styles -name '*kvantum*' > /tmp/kv.txt
+fi
+cat /tmp/kv.txt
+if [[ ! -s /tmp/kv.txt ]]; then
+    echo "::error::Kvantum has no Qt 6 style plugin – KDE apps could not use the Runes app controls"; exit 1
+fi
+rm -f /tmp/kv.txt
+# Spot checks, one per part
+for f in /usr/share/color-schemes/GladsheimDarkThemeText.colors \
+         /usr/share/plasma/desktoptheme/runes-smooth/metadata.json \
+         /usr/share/plasma/desktoptheme/runes-dark/metadata.json \
+         /usr/share/aurorae/themes/runes-stone-gladsheim-dark/decoration.svg \
+         /usr/share/Kvantum/runes-smooth-gladsheim-dark/runes-smooth-gladsheim-dark.kvconfig \
+         /usr/share/icons/runes-cursor-glow-gladsheim-dark/index.theme \
+         /usr/share/sounds/runes-horn/index.theme /usr/share/sounds/runes-glass/index.theme \
+         /usr/share/plasma/look-and-feel/runes-lock-std1/metadata.json \
+         /usr/share/plasma/look-and-feel/runes-afterlogin-std2/contents/splash/Splash.qml \
+         /usr/share/gladsheim/grub/runes/runes-grub-std1/theme.txt \
+         /usr/share/gladsheim/runes/sddm/runes-login-std1/Main.qml \
+         /usr/share/gladsheim/runes/plymouth/runes-splash-std2/runes-splash-std2.script; do
+    test -e "${f}"
+done
+du -sh /usr/share/Kvantum /usr/share/aurorae/themes /usr/share/gladsheim/grub/runes /usr/share/gladsheim/runes || true
+
 DEFAULT_ID=$(sed -n '2p' "${DIST}/index.tsv" | cut -f3)
 echo "Default theme: ${DEFAULT_ID}"
 test -f "/usr/share/color-schemes/${DEFAULT_ID}.colors"
@@ -45,15 +103,17 @@ for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-b
          /usr/libexec/gladsheim-first-look /usr/share/gladsheim/layouts/top.js \
          /usr/share/gladsheim/layouts/bottom.js /etc/xdg/autostart/gladsheim-first-look.desktop \
          /usr/share/plasma/plasmoids/org.gladsheim.center/metadata.json \
-         /usr/share/plasma/look-and-feel/org.gladsheim.splash/contents/splash/Splash.qml \
+         /usr/bin/gladsheim-look /usr/share/plasma/wallpapers/org.gladsheim.desktop/metadata.json \
+         /usr/libexec/gladsheim-claude-tab /usr/share/applications/gladsheim-claude-cli.desktop \
          /usr/share/gladsheim/branding/gladsheim-logo-yggdrasil.svg; do
     test -e "${f}"
 done
-# Start-up splash after login: Gladsheim's instead of KDE's Breeze splash
-grep -qx 'Theme=org.gladsheim.splash' /etc/xdg/ksplashrc
+# Start-up splash after login: the Runes one (std2) instead of KDE's Breeze splash
+grep -qx 'Theme=runes-afterlogin-std2' /etc/xdg/ksplashrc
 kpackagetool6 --type Plasma/LookAndFeel --list --global > /tmp/lnf.txt 2>&1 || true
 cat /tmp/lnf.txt
-grep -q 'org.gladsheim.splash' /tmp/lnf.txt
+grep -q 'runes-afterlogin-std2' /tmp/lnf.txt
+grep -q 'runes-lock-std1' /tmp/lnf.txt
 rm -f /tmp/lnf.txt
 
 # --- Log out / restart / shut down: 5 s countdown instead of 30 ------------------

@@ -132,6 +132,20 @@ magick -size 512x512 xc:none -fill "${BG}" -draw "circle 256,256 256,2" \
     || die "user picture not drawn"
 identify /usr/share/gladsheim/branding/gladsheim-avatar.png
 
+# --- Runes login screens (themes repo, three levels; built in the runes stage) ---
+# std1 is the default (Markus, 2026-12-14); dark only. The astronaut-based
+# "gladsheim" theme above stays installed as a fallback and for the lock
+# screen backdrop and user picture.
+for d in /usr/share/gladsheim/runes/sddm/*/; do
+    id=$(basename "${d}")
+    rm -rf "/usr/share/sddm/themes/${id}"
+    cp -r "${d%/}" "/usr/share/sddm/themes/${id}"
+    chmod -R u=rwX,go=rX "/usr/share/sddm/themes/${id}"
+    grep -q '^QtVersion=6' "/usr/share/sddm/themes/${id}/metadata.desktop" || die "${id} is not a Qt 6 theme"
+done
+LOGIN_THEME=runes-login-std1
+test -f "/usr/share/sddm/themes/${LOGIN_THEME}/Main.qml"
+
 # --- Load test: SDDM's greeter in test mode, without a screen ---------------------
 # A theme with an error makes the greeter log "Fallback to embedded theme"; a
 # theme that loads keeps running until the timeout stops it. The greeter only
@@ -140,31 +154,38 @@ GREETER=$(command -v sddm-greeter-qt6 || true)
 [[ -n ${GREETER} ]] || die "sddm-greeter-qt6 not found"
 mkdir -p /tmp/sddm-test-runtime
 chmod 700 /tmp/sddm-test-runtime
-set +e
-XDG_RUNTIME_DIR=/tmp/sddm-test-runtime QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software USER=root \
-    python3 -c 'import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))' \
-    timeout -k 5 20 "${GREETER}" --test-mode --theme "${THEME}" > /tmp/sddm-test.log 2>&1 < /dev/null
-rc=$?
-set -e
-echo "--- sddm-greeter test mode (exit ${rc}; 124 = still running after 20 s) ---"
-cat /tmp/sddm-test.log
-echo "--- end of greeter output ---"
-if grep -q 'Fallback to embedded theme' /tmp/sddm-test.log; then
-    die "the theme failed to load in SDDM's test mode (errors above)"
-fi
-grep -q "Loading file://${THEME}/Main.qml" /tmp/sddm-test.log \
-    || die "the greeter's log wasn't captured, so the test can't tell whether the theme loads"
-((rc == 124)) || die "SDDM's greeter stopped on its own in test mode (exit ${rc})"
-echo "Login theme loaded in SDDM's test mode without errors"
+load_test() { # <theme dir>
+    local dir=$1 rc
+    set +e
+    XDG_RUNTIME_DIR=/tmp/sddm-test-runtime QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software USER=root \
+        python3 -c 'import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))' \
+        timeout -k 5 20 "${GREETER}" --test-mode --theme "${dir}" > /tmp/sddm-test.log 2>&1 < /dev/null
+    rc=$?
+    set -e
+    echo "--- sddm-greeter test mode, ${dir} (exit ${rc}; 124 = still running after 20 s) ---"
+    cat /tmp/sddm-test.log
+    echo "--- end of greeter output ---"
+    if grep -q 'Fallback to embedded theme' /tmp/sddm-test.log; then
+        die "${dir} failed to load in SDDM's test mode (errors above)"
+    fi
+    grep -q "Loading file://${dir}/Main.qml" /tmp/sddm-test.log \
+        || die "the greeter's log wasn't captured, so the test can't tell whether ${dir} loads"
+    ((rc == 124)) || die "SDDM's greeter stopped on its own in test mode with ${dir} (exit ${rc})"
+    echo "Login theme ${dir} loaded in SDDM's test mode without errors"
+}
+load_test "${THEME}"
+for d in /usr/share/sddm/themes/runes-login-*; do
+    load_test "${d}"
+done
 
 # --- Activate ----------------------------------------------------------------------
 install -d /etc/sddm.conf.d
-cat > /etc/sddm.conf.d/20-gladsheim-theme.conf <<'EOF'
+cat > /etc/sddm.conf.d/20-gladsheim-theme.conf <<EOF
 [Theme]
-Current=gladsheim
+Current=${LOGIN_THEME}
 EOF
 if grep -qE '^\s*Current=' /etc/sddm.conf 2>/dev/null; then
-    sed -i -E 's/^\s*Current=.*/Current=gladsheim/' /etc/sddm.conf
+    sed -i -E "s/^\s*Current=.*/Current=${LOGIN_THEME}/" /etc/sddm.conf
 fi
 # Plasma (Wayland) preselected at the first login; SDDM remembers the choice after
 SESSION=/usr/share/wayland-sessions/plasma.desktop
@@ -191,4 +212,4 @@ fi
 
 bash "${CTX}/build_files/component.sh" sddm-theme "${THEME}"
 rm -rf "${SRC}" /tmp/sddm-test-runtime /tmp/sddm-test.log
-echo "Login theme 'gladsheim' activated"
+echo "Login theme '${LOGIN_THEME}' activated"
