@@ -472,3 +472,12 @@ before publishing.
 - First build with Runes green on the first try (both spins; dx 32 min, mini
   16 min). Boot test: graphical.target after ~48 s in the CI VM, SDDM greeter up,
   only the known CI-VM failures (bootloader-update, Flathub disk space, mcelog).
+- **Build 2 (45.20261215.1, 2026-12-15): Gladsheim Settings.** The panel's system
+  looks run `pkexec /usr/libexec/gladsheim-system-look` (polkit's default for pkexec
+  asks the admin password every time; the helper accepts only the three keys and
+  their values). KDE's Picture of the Day wallpaper (`org.kde.potd`, Bing
+  background) is already in the Kinoite base. Green on the first try; boot test:
+  graphical.target ~51 s in the CI VM, SDDM up, only the known CI-VM failures.
+- Testing Plasma QML without Plasma: load the files with PySide6 and stub modules
+  (a qmldir `org.kde.plasma.components` that re-exports `QtQuick.Controls`, small
+  Kirigami `Units`/`Theme` singletons) – catches binding and id errors before a build.
