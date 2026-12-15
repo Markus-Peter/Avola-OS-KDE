@@ -18,9 +18,34 @@ fetch() { # <repo url> <commit> <dir>
     test "$(git -C "$3" rev-parse HEAD)" = "$2"
 }
 fetch "${KDE_SHELL_REPO}" "${KDE_SHELL_COMMIT}" /tmp/kde-shell
+fetch "${THEMES_REPO}" "${THEMES_COMMIT}" /tmp/themes
 
 # --- KDE shell --------------------------------------------------------------------
 bash /tmp/kde-shell/install.sh /
+
+# --- colour-maker (from the themes repo – no theme, only the program) ----------------
+# gladsheim-colours calls it for downloaded themes with colour presets (Supernova).
+install -d /usr/share/gladsheim/colour-maker
+cp -a /tmp/themes/kde-themery/colour-maker/. /usr/share/gladsheim/colour-maker/
+find /usr/share/gladsheim/colour-maker -name '__pycache__' -prune -exec rm -rf {} +
+# it must run with the image's Python, standard library only, and answer with one JSON line
+python3 - <<'PY'
+import json, os, subprocess, tempfile
+d = tempfile.mkdtemp()
+job = {"theme": "supernova", "preset": "ember", "name": "Ember", "own": False, "slug": "ember",
+       "from": "ember", "mode": "dark", "colours": {}, "glow": 50, "transparency": 20,
+       "ids": {"colorscheme": "SupernovaEmberDark", "aurorae": "supernova-ember-dark",
+               "kvantum": "supernova-ember-dark", "plasma": "supernova"}}
+open(os.path.join(d, "job.json"), "w").write(json.dumps(job))
+r = subprocess.run(["python3", "-I", "/usr/share/gladsheim/colour-maker/colour_maker.py",
+                    "--input", os.path.join(d, "job.json"), "--out", os.path.join(d, "out")],
+                   capture_output=True, text=True, check=True)
+res = json.loads(r.stdout.strip().splitlines()[-1])
+assert res["colorscheme"] == "SupernovaEmberDark", res
+assert os.path.isfile(os.path.join(d, "out/color-schemes/SupernovaEmberDark.colors"))
+print("colour-maker ok:", sorted(res))
+PY
+rm -rf /tmp/themes
 for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-buttons \
          /usr/libexec/gladsheim-theme-apps /usr/lib/systemd/user/gladsheim-theme-apps.path \
          /usr/libexec/gladsheim-clip-to-jdownloader \
@@ -36,6 +61,9 @@ for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-b
          /usr/bin/gladsheim-wallpaper /usr/libexec/gladsheim-system-look \
          /usr/share/plasma/plasmoids/org.gladsheim.meters/contents/ui/Panel.qml \
          /usr/share/plasma/desktoptheme/gladsheim/widgets/tasks.svg /etc/xdg/plasmarc \
+         /usr/bin/gladsheim-colours /usr/bin/gladsheim-sounds /usr/bin/gladsheim-folder-icons \
+         /usr/libexec/gladsheim-folder-icons /usr/lib/systemd/user/gladsheim-folder-icons.service \
+         /usr/share/plasma/plasmoids/org.gladsheim.settings/contents/ui/ThemeBox.qml \
          /usr/share/plasma/plasmoids/org.gladsheim.boottable/metadata.json /usr/bin/gladsheim-boottable \
          /usr/share/plasma/plasmoids/org.gladsheim.terminaltable/metadata.json /usr/bin/gladsheim-terminal \
          /usr/share/plasma/plasmoids/org.gladsheim.center/contents/ui/WorldClockBlock.qml \
