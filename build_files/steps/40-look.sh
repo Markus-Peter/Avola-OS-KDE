@@ -35,7 +35,11 @@ for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-b
          /usr/share/plasma/plasmoids/org.gladsheim.settings/contents/ui/Panel.qml \
          /usr/bin/gladsheim-wallpaper /usr/libexec/gladsheim-system-look \
          /usr/share/plasma/plasmoids/org.gladsheim.meters/contents/ui/Panel.qml \
-         /usr/share/plasma/desktoptheme/gladsheim/widgets/tasks.svg /etc/xdg/plasmarc; do
+         /usr/share/plasma/desktoptheme/gladsheim/widgets/tasks.svg /etc/xdg/plasmarc \
+         /usr/share/plasma/plasmoids/org.gladsheim.boottable/metadata.json /usr/bin/gladsheim-boottable \
+         /usr/share/plasma/plasmoids/org.gladsheim.terminaltable/metadata.json /usr/bin/gladsheim-terminal \
+         /usr/share/plasma/plasmoids/org.gladsheim.center/contents/ui/WorldClockBlock.qml \
+         /usr/share/plasma/plasmoids/org.gladsheim.center/contents/config/main.xml; do
     test -e "${f}"
 done
 # Default Plasma style: Breeze + the dock-icon halo; splash after login: KDE's own
