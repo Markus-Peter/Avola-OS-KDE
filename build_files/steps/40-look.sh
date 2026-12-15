@@ -107,6 +107,7 @@ for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-b
          /usr/libexec/gladsheim-claude-tab /usr/share/applications/gladsheim-claude-cli.desktop \
          /usr/share/plasma/plasmoids/org.gladsheim.settings/contents/ui/Panel.qml \
          /usr/bin/gladsheim-wallpaper /usr/libexec/gladsheim-system-look \
+         /usr/share/plasma/plasmoids/org.gladsheim.meters/contents/ui/Panel.qml \
          /usr/share/gladsheim/branding/gladsheim-logo-yggdrasil.svg; do
     test -e "${f}"
 done
@@ -117,6 +118,12 @@ if [[ ! -d /usr/share/plasma/wallpapers/org.kde.potd ]]; then
     dnf5 -y install --setopt=install_weak_deps=False kdeplasma-addons
 fi
 test -d /usr/share/plasma/wallpapers/org.kde.potd
+# Gladsheim Meters read KDE's sensor service through its QML module
+if ! find /usr/lib64/qt6/qml/org/kde/ksysguard/sensors -name qmldir 2>/dev/null | grep -q .; then
+    dnf5 -y install --setopt=install_weak_deps=False libksysguard
+fi
+find /usr/lib64/qt6/qml/org/kde/ksysguard/sensors -name qmldir | grep -q .
+command -v ksystemstats || test -x /usr/libexec/ksystemstats || find /usr -name 'ksystemstats*' -type f | grep -q .
 # Gladsheim Settings asks for the admin password through pkexec (polkit)
 command -v pkexec
 # Start-up splash after login: the Runes one (std2) instead of KDE's Breeze splash
