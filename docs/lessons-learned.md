@@ -446,3 +446,29 @@ before publishing.
   (KDE shell) hands shut down / restart / log out straight to systemd – apps
   still get SIGTERM, only "save changes?" questions are skipped – and the
   Center card has power buttons for it (click to arm, click again).
+
+## Runes theme in the image (build 45.20261215, 2026-12-15)
+
+- **The Runes theme parts are built in their own Containerfile stage** (`runes`,
+  `build_files/runes.sh`): the KDE-Themery generators of the themes repo run there
+  with Fedora's `python3-pyside6`, `python3-numpy`, `python3-scipy`,
+  `python3-opencv`, `python3-pillow`, `python3-cairocffi`, `ffmpeg-free`,
+  `librsvg2-tools`, `rsms-inter-fonts` (all resolved on F45 first try) and
+  `QT_QPA_PLATFORM=offscreen`. Only the output (~85 MB) and `pack.json` reach the
+  image. The stage fails if any id in pack.json wasn't built. Icons are left out
+  until their source (the original app icons) is somewhere a build can fetch it.
+- **Kvantum:** Fedora's `kvantum` package carries the Qt 6 style plugin
+  (`/usr/lib64/qt6/plugins/styles/libkvantum.so`).
+- **Runes boot menus** need GRUB's Unifont: `/usr/share/grub/unicode.pf2`
+  ("Unifont Regular 16"), copied next to the theme by gladsheim-grub-sync. They are
+  laid out for 1920×1080 → custom.cfg sets `gfxmode=1920x1080,auto`. The
+  background switch copies two files (picture + terminal box); background_color is
+  the picture's mean colour (`magick … -scale 1x1! %[hex:…]`). With Secure Boot the
+  unsigned font is refused and GRUB's own font is used. **[to verify in the VM]**
+- **SDDM:** all three Runes login themes pass the greeter's test mode in the build;
+  the old astronaut-based theme stays installed as a fallback.
+- **Plymouth script themes** need `plymouth-plugin-script`; the initramfs check
+  looks for the theme's `.script` and `script.so`.
+- First build with Runes green on the first try (both spins; dx 32 min, mini
+  16 min). Boot test: graphical.target after ~48 s in the CI VM, SDDM greeter up,
+  only the known CI-VM failures (bootloader-update, Flathub disk space, mcelog).
