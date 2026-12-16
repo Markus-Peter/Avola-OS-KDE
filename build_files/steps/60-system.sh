@@ -191,6 +191,31 @@ grep -q '^ID=fedora$' /usr/lib/os-release
 grep -q '^LOGO=gladsheim-logo$' /usr/lib/os-release
 test -f /usr/share/icons/hicolor/scalable/apps/gladsheim-logo.svg
 
+# --- tmpfiles: no rules for /home, /srv, /root (next-build.md, VM 2026-12-16) --------------
+# On image systems they are links into /var, so these rules only print "already exists and
+# is not a directory" on every boot. Comment them out (as Starhaven's bootc-rootfs.sh does);
+# the check below fails the build if upstream adds them again somewhere else.
+for f in /usr/lib/tmpfiles.d/*.conf; do
+    if grep -qE '^[A-Za-z]+[!+^=~-]*[[:space:]]+/(home|srv|root)/?[[:space:]]' "${f}"; then
+        echo "tmpfiles: commenting out in ${f}:"
+        grep -nE '^[A-Za-z]+[!+^=~-]*[[:space:]]+/(home|srv|root)/?[[:space:]]' "${f}"
+        sed -i -E 's@^([A-Za-z]+[!+^=~-]*[[:space:]]+/(home|srv|root)/?[[:space:]].*)$@# Gladsheim: link into /var on image systems – \1@' "${f}"
+    fi
+done
+if systemd-tmpfiles --cat-config 2>/dev/null | grep -E '^[A-Za-z]+[!+^=~-]*[[:space:]]+/(home|srv|root)/?[[:space:]]'; then
+    echo "::error::tmpfiles still has rules for /home, /srv or /root (above)"; exit 1
+fi
+
+# --- grub-boot-success (user unit) can't write the GRUB env on a read-only /boot -------------
+# Only effect: GRUB's menu auto-hide doesn't learn about successful boots. Masked so it doesn't
+# fail at every login (next-build.md item 4).
+for u in grub-boot-success.service grub-boot-success.timer; do
+    if [[ -e /usr/lib/systemd/user/${u} ]]; then
+        systemctl --global mask "${u}"
+        echo "masked (user): ${u}"
+    fi
+done
+
 # --- Cleanup ----------------------------------------------------------------
 bash "${CTX}/build_files/check-desktop.sh"
 dnf5 clean all

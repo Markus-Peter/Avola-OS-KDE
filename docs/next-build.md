@@ -7,13 +7,13 @@ delete the item here (and this file when it is empty).
 Found in Markus' VM on 2026-12-16 (`gladsheim-tuxedo-dx:dev`, 45.20261216.1,
 installed with Anaconda in the Valhalla days, btrfs):
 
-1. **`gladsheim-channel status` crashes without root.** It runs
+1. **[prepared, local commit – rides with the next build]** **`gladsheim-channel status` crashes without root.** It runs
    `bootc status --format json`, which answers only as root; as a normal user
    the Python line gets empty input and prints a JSONDecodeError traceback.
    Switching works (it re-runs itself with sudo). Fix: read the state in a
    way that works unprivileged (e.g. `rpm-ostree status --json` over D-Bus),
    or run bootc via sudo, and print a clean message if it still fails.
-2. **tmpfiles noise:** `"/home" / "/srv" / "/root" already exists and is not a
+2. **[prepared, local commit – rides with the next build]** **tmpfiles noise:** `"/home" / "/srv" / "/root" already exists and is not a
    directory` on every boot (they are symlinks into /var on image systems).
    Remove the offending rules at build time, as Starhaven does in
    `bootc-rootfs.sh` (fail the build if upstream changes them).
@@ -26,11 +26,18 @@ installed with Anaconda in the Valhalla days, btrfs):
    in a VM and check whether it writes the same line. If yes, ship a small
    oneshot that comments out exactly that `/` line once, only when `/` is a
    composefs overlay, and keeps a backup of fstab.
-4. **Optional: `grub-boot-success.service` (user unit) fails** – it can't
+4. **[prepared, local commit – rides with the next build: user unit masked]** **Optional: `grub-boot-success.service` (user unit) fails** – it can't
    write the GRUB env flag because `/boot` is read-only. Only effect: GRUB's
    menu auto-hide doesn't learn about successful boots. Silence it (mask the
    user unit in the image) or make the flag writable the way
    `gladsheim-grub-sync` remounts `/boot`.
+
+Prepared 2026-12-16 21:50 (shell chat), not pushed: 1 → `gladsheim-channel` reads the state with
+`rpm-ostree status --json` (works for normal users), `bootc` as root fallback, a clean message if
+both fail; 2 → 60-system.sh comments out the /home, /srv, /root rules in /usr/lib/tmpfiles.d and
+fails the build if `systemd-tmpfiles --cat-config` still has any; 4 → 60-system.sh masks the user
+units grub-boot-success.service/.timer (`systemctl --global mask`). Item 3 stays open (needs an
+ISO install in a VM first).
 
 Seen and harmless, nothing to do: `mcelog` fails in VMs (known); early udev
 "Unknown group render/video/kvm…" lines (the groups exist, /dev/dri and

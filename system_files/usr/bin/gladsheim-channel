@@ -17,18 +17,41 @@ set -euo pipefail
 source /usr/share/gladsheim/spin.env          # SPIN=gladsheim-tuxedo-mini …
 REGISTRY=ghcr.io/markus-peter
 
-booted_ref() {
-    bootc status --format json 2>/dev/null \
-        | python3 -c 'import json,sys; s=json.load(sys.stdin)["status"]; print((s.get("booted") or {}).get("image",{}).get("image",{}).get("image",""))'
-}
-staged_ref() {
-    bootc status --format json 2>/dev/null \
-        | python3 -c 'import json,sys; s=json.load(sys.stdin)["status"]; print(((s.get("staged") or {}).get("image") or {}).get("image",{}).get("image",""))'
+# The booted and the staged image reference. rpm-ostree answers normal users (over D-Bus);
+# `bootc status` only answers root, so it is the fallback. Prints "<booted>\t<staged>".
+refs() {
+    local json=""
+    json=$(rpm-ostree status --json 2>/dev/null) || json=""
+    if [[ -n ${json} ]]; then
+        python3 -c '
+import json, re, sys
+d = json.loads(sys.stdin.read())
+strip = lambda r: re.sub(r"^[a-z-]+:(docker://)?", "", r or "")
+dep = d.get("deployments", [])
+b = next((x for x in dep if x.get("booted")), {})
+st = next((x for x in dep if x.get("staged")), {})
+print(strip(b.get("container-image-reference")) + "\t" + strip(st.get("container-image-reference")))
+' <<<"${json}" && return 0
+    fi
+    json=$(bootc status --format json 2>/dev/null) || json=""
+    [[ -n ${json} ]] || return 1
+    python3 -c '
+import json, sys
+s = json.loads(sys.stdin.read()).get("status", {})
+ref = lambda k: (((s.get(k) or {}).get("image") or {}).get("image") or {}).get("image", "")
+print(ref("booted") + "\t" + ref("staged"))
+' <<<"${json}"
 }
 
 status() {
-    local ref tag staged
-    ref=$(booted_ref)
+    local ref tag staged both
+    if ! both=$(refs); then
+        echo "gladsheim-channel: can't read the image state (rpm-ostree and bootc didn't answer)" >&2
+        grep -E '^(VERSION|IMAGE_VERSION)=' /usr/lib/os-release >&2 || true
+        return 1
+    fi
+    ref=${both%%$'\t'*}
+    staged=${both#*$'\t'}
     tag=${ref##*:}
     [[ ${ref} == *:* ]] || tag=latest
     case ${tag} in
@@ -38,7 +61,6 @@ status() {
     esac
     echo "Image:   ${ref:-unknown}"
     grep -E '^(VERSION|IMAGE_VERSION)=' /usr/lib/os-release | sed 's/^/         /'
-    staged=$(staged_ref)
     [[ -n ${staged} ]] && echo "Next boot: ${staged}"
     return 0
 }
