@@ -5,6 +5,8 @@ Gladsheim is Markus's image-based (bootc) Fedora Atomic system with KDE Plasma
 the Valhalla builds (COSMIC, Minimal, ROG, Hyprland). Owner: Markus (Austria,
 German keyboard; English system language).
 
+**Claude CLI in the VM: read `docs/claude-cli-handover.md`** (message from the shell chat).
+
 **Read `docs/lessons-learned.md` before changing the build.** It holds what the
 four Valhalla repos found out (TUXEDO drivers, SELinux, signing, ISO, GRUB, …).
 When you solve something new, add it there. **Check `docs/next-build.md`** (if it exists):
