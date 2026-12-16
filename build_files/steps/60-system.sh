@@ -206,6 +206,18 @@ if systemd-tmpfiles --cat-config 2>/dev/null | grep -E '^[A-Za-z]+[!+^=~-]*[[:sp
     echo "::error::tmpfiles still has rules for /home, /srv or /root (above)"; exit 1
 fi
 
+# --- Qt tools on PATH (VM 2026-12-16): xdg-mime calls `qtpaths` (and some scripts `qdbus`),
+# which Fedora ships only in /usr/lib64/qt6/bin – so registering an app for a file type failed
+# ("qtpaths: command not found", seen when gladsheim-app installed Claude Desktop)
+for t in qtpaths qdbus; do
+    if ! command -v "${t}" >/dev/null; then
+        for src in /usr/lib64/qt6/bin/${t} /usr/bin/${t}6 /usr/lib64/qt6/bin/${t}6; do
+            if [[ -x ${src} ]]; then ln -sf "${src}" "/usr/bin/${t}"; echo "linked /usr/bin/${t} -> ${src}"; break; fi
+        done
+    fi
+done
+command -v qtpaths
+
 # --- grub-boot-success (user unit) can't write the GRUB env on a read-only /boot -------------
 # Only effect: GRUB's menu auto-hide doesn't learn about successful boots. Masked so it doesn't
 # fail at every login (next-build.md item 4).

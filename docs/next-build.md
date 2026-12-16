@@ -39,6 +39,10 @@ fails the build if `systemd-tmpfiles --cat-config` still has any; 4 → 60-syste
 units grub-boot-success.service/.timer (`systemctl --global mask`). Item 3 stays open (needs an
 ISO install in a VM first).
 
+5. **[prepared, local commit]** `qtpaths` / `qdbus` not on PATH (only in /usr/lib64/qt6/bin) →
+   `xdg-mime` failed when `gladsheim-app` registered Claude Desktop. 60-system.sh links them into
+   /usr/bin (from Claude CLI's `docs/vm-findings.md` in the shell repo, 2026-12-16).
+
 Seen and harmless, nothing to do: `mcelog` fails in VMs (known); early udev
 "Unknown group render/video/kvm…" lines (the groups exist, /dev/dri and
 /dev/kvm have the right owners); a leftover `~/.XCompose` from the Omarchy
