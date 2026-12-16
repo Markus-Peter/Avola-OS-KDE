@@ -131,8 +131,19 @@ jobs:
           done
           podman run --rm quay.io/libpod/busybox:latest echo "podman run: OK" 2>&1 | tail -1
           # Rootless, as a normal user would (own storage, same policy.json)
+          # (a real login has a user session; here linger starts one)
           useradd -m citest 2>/dev/null
-          runuser -l citest -c 'podman pull -q quay.io/libpod/busybox:latest >/dev/null 2>&1 && echo "rootless podman pull: OK" || echo "rootless podman pull: FAILED"' 2>&1 | tail -1
+          loginctl enable-linger citest; sleep 5
+          cuid=$(id -u citest)
+          echo "citest: uid ${cuid}, subuid: $(grep -c '^citest:' /etc/subuid) line(s), runtime dir: $(ls -d /run/user/${cuid} 2>&1)"
+          if runuser -u citest -- env XDG_RUNTIME_DIR=/run/user/${cuid} HOME=/home/citest \
+               podman pull -q quay.io/libpod/busybox:latest >/dev/null 2>/tmp/rl.err; then
+            echo "rootless podman pull: OK"
+            runuser -u citest -- env XDG_RUNTIME_DIR=/run/user/${cuid} HOME=/home/citest \
+              podman run --rm quay.io/libpod/busybox:latest echo "rootless podman run: OK" 2>&1 | tail -1
+          else
+            echo "rootless podman pull: FAILED"; tail -4 /tmp/rl.err
+          fi
           if command -v distrobox >/dev/null; then
             timeout 300 distrobox create --root --yes --name citest --image quay.io/toolbx-images/alpine-toolbox:latest >/tmp/db.log 2>&1 \
               && echo "distrobox create: OK" || { echo "distrobox create: FAILED"; tail -5 /tmp/db.log; }
