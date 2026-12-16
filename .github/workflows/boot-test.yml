@@ -121,6 +121,30 @@ jobs:
           grep -v '^#' /etc/fstab 2>&1
           findmnt -no SOURCE,FSTYPE,OPTIONS / 2>&1 | cut -c1-150
           journalctl -b -u systemd-remount-fs --no-pager -o cat 2>&1 | tail -5
+          echo "=== container policy and pulls (podman, distrobox)"
+          echo "policy default: $(jq -c .default /etc/containers/policy.json 2>&1)"
+          echo "transports open by default: $(jq -r '[.transports | to_entries[] | select(.value[""][0].type == "insecureAcceptAnything") | .key] | join(" ")' /etc/containers/policy.json 2>&1)"
+          echo "Gladsheim rules: $(jq -r '[.transports.docker | to_entries[] | select(.value[0].type == "sigstoreSigned") | .key] | join(" ")' /etc/containers/policy.json 2>&1)"
+          for img in quay.io/libpod/busybox:latest docker.io/library/alpine:latest; do
+            if podman pull -q "$img" >/dev/null 2>/tmp/pull.err; then echo "podman pull $img: OK"
+            else echo "podman pull $img: FAILED – $(tail -1 /tmp/pull.err)"; fi
+          done
+          podman run --rm quay.io/libpod/busybox:latest echo "podman run: OK" 2>&1 | tail -1
+          # Rootless, as a normal user would (own storage, same policy.json)
+          useradd -m citest 2>/dev/null
+          runuser -l citest -c 'podman pull -q quay.io/libpod/busybox:latest >/dev/null 2>&1 && echo "rootless podman pull: OK" || echo "rootless podman pull: FAILED"' 2>&1 | tail -1
+          if command -v distrobox >/dev/null; then
+            timeout 300 distrobox create --root --yes --name citest --image quay.io/toolbx-images/alpine-toolbox:latest >/tmp/db.log 2>&1 \
+              && echo "distrobox create: OK" || { echo "distrobox create: FAILED"; tail -5 /tmp/db.log; }
+            timeout 300 distrobox enter --root citest -- sh -c 'echo "distrobox enter: OK ($(. /etc/os-release; echo $PRETTY_NAME))"' 2>&1 | tail -2
+            distrobox rm --root --force citest >/dev/null 2>&1
+          else
+            echo "distrobox: not in this spin"
+          fi
+          # bootc's own check for --enforce-container-sigpolicy reads only the overall default
+          jq -e '.default[0].type != "insecureAcceptAnything"' /etc/containers/policy.json >/dev/null \
+            && echo "bootc --enforce-container-sigpolicy: allowed by the policy" \
+            || echo "bootc --enforce-container-sigpolicy: would be refused (default insecureAcceptAnything)"
           echo "=== errors this boot"
           journalctl -b -p err --no-pager -o short-monotonic 2>&1 | grep -v -E 'Failed to resolve group' | tail -50
           echo "=== failed units:"
