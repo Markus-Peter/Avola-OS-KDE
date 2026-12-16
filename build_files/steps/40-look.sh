@@ -64,6 +64,9 @@ for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-b
          /usr/bin/gladsheim-colours /usr/bin/gladsheim-sounds /usr/bin/gladsheim-folder-icons \
          /usr/libexec/gladsheim-folder-icons /usr/lib/systemd/user/gladsheim-folder-icons.service \
          /usr/share/plasma/plasmoids/org.gladsheim.settings/contents/ui/ThemeBox.qml \
+         /usr/bin/gladsheim-themes /usr/libexec/gladsheim-theme-system \
+         /usr/share/plasma/plasmoids/org.gladsheim.settings/contents/ui/DownloadsBox.qml \
+         /usr/share/gladsheim/keys/allowed_signers \
          /usr/share/plasma/plasmoids/org.gladsheim.boottable/metadata.json /usr/bin/gladsheim-boottable \
          /usr/share/plasma/plasmoids/org.gladsheim.terminaltable/metadata.json /usr/bin/gladsheim-terminal \
          /usr/share/plasma/plasmoids/org.gladsheim.center/contents/ui/WorldClockBlock.qml \
@@ -104,6 +107,21 @@ find /usr/lib64/qt6/qml/org/kde/ksysguard/sensors -name qmldir | grep -q .
 command -v ksystemstats || test -x /usr/libexec/ksystemstats || find /usr -name 'ksystemstats*' -type f | grep -q .
 # Gladsheim Settings asks for the admin password through pkexec (polkit)
 command -v pkexec
+
+# Theme downloads are checked with ssh-keygen -Y against the image's key (themes@gladsheim);
+# the key line must parse, and a signature made with a throw-away key must be refused
+command -v ssh-keygen
+K=$(mktemp -d)
+sed -n 's/^themes@gladsheim namespaces="gladsheim-theme" //p' /usr/share/gladsheim/keys/allowed_signers > "${K}/key.pub"
+ssh-keygen -l -f "${K}/key.pub"
+ssh-keygen -q -t ed25519 -N '' -f "${K}/other"
+echo test > "${K}/file"
+ssh-keygen -q -Y sign -f "${K}/other" -n gladsheim-theme "${K}/file"
+if ssh-keygen -Y verify -f /usr/share/gladsheim/keys/allowed_signers -I themes@gladsheim \
+        -n gladsheim-theme -s "${K}/file.sig" < "${K}/file"; then
+    echo "::error::a theme signed with another key was accepted"; exit 1
+fi
+rm -rf "${K}"
 
 # --- Log out / restart / shut down: 5 s countdown instead of 30 ------------------
 # The 30 s are hard-coded in Plasma's Logout.qml (no

@@ -106,3 +106,13 @@ fi
 
 rm -rf /tmp/sddm-test-runtime /tmp/sddm-test.log
 echo "Login theme '${LOGIN_THEME}' activated"
+
+# --- Login screens from downloaded themes (gladsheim-theme-system, admin password) --------
+# They live in /var/lib/gladsheim/sddm-themes (SDDM ThemeDir). SELinux: label that folder like
+# SDDM's own theme folder, so the greeter may read it (the helper runs restorecon after copying).
+command -v semanage >/dev/null || dnf5 -y install --setopt=install_weak_deps=False policycoreutils-python-utils
+semanage fcontext -a -e /usr/share/sddm/themes /var/lib/gladsheim/sddm-themes
+want=$(matchpathcon -n /usr/share/sddm/themes/x | cut -d: -f3)
+got=$(matchpathcon -n /var/lib/gladsheim/sddm-themes/x | cut -d: -f3)
+echo "SELinux type: sddm themes ${want}, downloaded login themes ${got}"
+[[ ${got} == "${want}" ]] || { echo "::error::downloaded login themes would get ${got}, not ${want}"; exit 1; }

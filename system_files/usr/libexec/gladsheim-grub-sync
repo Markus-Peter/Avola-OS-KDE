@@ -51,44 +51,53 @@ trap 'rm -rf "${work}"' EXIT
 mkdir -p "${work}/gladsheim"
 
 # --- Runes boot menus (themes repo, three levels) --------------------------------
-look=std1 background=granite
+look=std1 background=granite btheme=""
 if [[ -r ${CONF} ]]; then
     while IFS='=' read -r key value; do
         case ${key} in
+            # a downloaded theme's boot menu, installed by gladsheim-theme-system (admin password)
+            boot-theme) [[ ${value} =~ ^/var/lib/gladsheim/themes/[a-z0-9-]+/grub/[a-z0-9-]+$ ]] && btheme=${value} ;;
             boot-look) [[ ${value} =~ ^(std1|std2|runes)$ ]] && look=${value} ;;
             boot-background) [[ ${value} =~ ^(granite|stones)$ ]] && background=${value} ;;
         esac
     done < "${CONF}"
 fi
 RTHEME=${RUNES}/runes-grub-${look}
-if [[ -f ${RTHEME}/theme.txt && -f ${SRC}/grub/fonts/unicode.pf2 ]]; then
+[[ -n ${btheme} && -f ${btheme}/theme.txt ]] && RTHEME=${btheme}
+# Runes needs Unifont; a downloaded theme only the image's menu fonts (Adwaita Sans 36, JetBrains Mono 26)
+if [[ -f ${RTHEME}/theme.txt && -f ${SRC}/grub/fonts/menu.pf2 \
+      && ( ${RTHEME} == "${btheme}" || -f ${SRC}/grub/fonts/unicode.pf2 ) ]]; then
     cp -r "${RTHEME}/." "${work}/gladsheim/"
-    # The background choice: the picture and the matching terminal-window colour
-    cp "${work}/gladsheim/background-${background}.jpg" "${work}/gladsheim/background.jpg"
-    cp "${work}/gladsheim/terminal_box_c-${background}.jpg" "${work}/gladsheim/terminal_box_c.jpg"
+    # The background choice (Runes): the picture and the matching terminal-window colour
+    [[ -f ${work}/gladsheim/background-${background}.jpg ]] \
+        && cp "${work}/gladsheim/background-${background}.jpg" "${work}/gladsheim/background.jpg"
+    [[ -f ${work}/gladsheim/terminal_box_c-${background}.jpg ]] \
+        && cp "${work}/gladsheim/terminal_box_c-${background}.jpg" "${work}/gladsheim/terminal_box_c.jpg"
     # GRUB fonts: Unifont plus the big menu fonts, so a theme may use any of
     # "Unifont Regular 16", "Adwaita Sans Regular 36", "JetBrains Mono Regular 26"
     cp "${SRC}"/grub/fonts/*.pf2 "${work}/gladsheim/"
     # Text background of GRUB's loading window = the background's mean colour
-    bg=$(magick "${work}/gladsheim/terminal_box_c.jpg" -scale '1x1!' -format '%[hex:u.p{0,0}]' info: \
-        | tr 'A-F' 'a-f' | cut -c1-6)
+    bg=""
+    [[ -f ${work}/gladsheim/terminal_box_c.jpg ]] && \
+        bg=$(magick "${work}/gladsheim/terminal_box_c.jpg" -scale '1x1!' -format '%[hex:u.p{0,0}]' info: \
+            | tr 'A-F' 'a-f' | cut -c1-6)
     [[ ${bg} =~ ^[0-9a-f]{6}$ ]] || bg=242731
     accent=e8c35a
     cat > "${work}/custom.cfg" <<EOF
 ${MARK} at every boot – edits here are overwritten.
 # Remove /boot/grub2/custom.cfg and disable gladsheim-grub-sync.service for Fedora's look.
-# Runes boot menu: ${look}, background ${background}
+# Boot menu: $( [[ ${RTHEME} == "${btheme}" && -n ${btheme} ]] && echo "${btheme##*/} (downloaded theme)" || echo "Runes ${look}, background ${background}" )
 set timeout=5
 set timeout_style=menu
 insmod all_video
 insmod gfxterm
 insmod jpeg
 set gladsheim=\$prefix/gladsheim
-# With Secure Boot, signed GRUB refuses this unsigned font and uses its own.
-loadfont \$gladsheim/unicode.pf2
+# With Secure Boot, signed GRUB refuses these unsigned fonts and uses its own.
+$( [[ -f ${work}/gladsheim/unicode.pf2 ]] && echo 'loadfont $gladsheim/unicode.pf2' )
 loadfont \$gladsheim/menu.pf2
 loadfont \$gladsheim/small.pf2
-# The Runes boot menus are laid out for 1920x1080
+# These boot menus are laid out for 1920x1080
 set gfxmode=1920x1080,auto
 set theme=\$gladsheim/theme.txt
 terminal_output gfxterm

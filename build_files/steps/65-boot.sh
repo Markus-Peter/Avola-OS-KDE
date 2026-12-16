@@ -71,6 +71,28 @@ echo "# Valhalla: written by valhalla-grub-sync at every boot" > "${T}/grub2/cus
 bash "${T}/sync"
 grep -q '^# Gladsheim: written by gladsheim-grub-sync' "${T}/grub2/custom.cfg"
 test ! -e "${T}/grub2/valhalla"
+# A downloaded theme's boot menu (gladsheim-theme-system writes boot-theme= after the
+# admin password): grub-sync must use it, fonts included, and write a valid custom.cfg
+D=/var/lib/gladsheim/themes/buildtest/grub/buildtest-grub-x
+mkdir -p "${D}"
+printf 'title-text: ""\ndesktop-color: "#101216"\n+ boot_menu {\n  item_font = "Adwaita Sans Regular 36"\n}\n' > "${D}/theme.txt"
+magick -size 8x8 "xc:#101216" -interlace none "JPEG:${D}/terminal_box_c.jpg"
+printf 'boot-theme=%s\n' "${D}" > "${T}/look.conf"
+sed -i -e "s#^CONF=.*#CONF=${T}/look.conf#" "${T}/sync"
+bash "${T}/sync"
+grep -q 'buildtest-grub-x (downloaded theme)' "${T}/grub2/custom.cfg"
+grep -q 'item_font = "Adwaita Sans Regular 36"' "${T}/grub2/gladsheim/theme.txt"
+test -s "${T}/grub2/gladsheim/menu.pf2"
+grep -Eq 'background_color "#[0-9a-f]{6}"' "${T}/grub2/custom.cfg"
+grub2-script-check "${T}/grub2/custom.cfg"
+# a boot-theme outside /var/lib/gladsheim/themes is ignored (classic menu again)
+printf 'boot-theme=/tmp/evil\n' > "${T}/look.conf"
+bash "${T}/sync"
+if grep -q 'downloaded theme' "${T}/grub2/custom.cfg"; then
+    echo "::error::grub-sync took a boot-theme from outside /var/lib/gladsheim/themes"; exit 1
+fi
+rm -rf /var/lib/gladsheim/themes/buildtest
+rmdir --ignore-fail-on-non-empty /var/lib/gladsheim/themes /var/lib/gladsheim 2>/dev/null || true
 rm -rf "${T}"
 
 # --- Boot splash: the placeholder "X" in white, Fedora's spinner under it ----

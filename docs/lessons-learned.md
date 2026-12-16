@@ -490,3 +490,17 @@ before publishing.
   Runtime needs only Qt 6 QML, which Kinoite already has. Stage adds ~3 min, runs alongside the others.
 - Removing the Runes stage, Kvantum and the Plymouth script plugin: boot in the CI VM went from
   ~48–51 s to ~35 s (graphical.target 30 s in userspace).
+
+## Downloaded themes: boot menu and login (2026-12-16)
+
+- Signed theme files are checked with `ssh-keygen -Y verify` (namespace `gladsheim-theme`,
+  identity `themes@gladsheim`); the public key is `/usr/share/gladsheim/keys/allowed_signers`.
+  40-look.sh proves a signature from another key is refused.
+- Boot menu and login of a downloaded theme go through `pkexec gladsheim-theme-system` (shell
+  repo): it re-checks the signed FILE as root, never the unpacked copy in the home folder.
+- GRUB Unifont left with Runes – the downloaded-theme path in gladsheim-grub-sync needs only the
+  image's `menu.pf2`/`small.pf2`. 65-boot.sh renders a test theme from
+  /var/lib/gladsheim/themes and checks a boot-theme outside it is ignored.
+- SDDM reads `/etc/sddm.conf` last: its `Current=` wins over conf.d – the helper puts it aside.
+  Login themes live in /var/lib/gladsheim/sddm-themes, labelled like /usr/share/sddm/themes
+  (`semanage fcontext -e`, 55-login.sh) so the greeter may read them.
