@@ -135,3 +135,21 @@ echo "boot splash: gladsheim (placeholder) in initramfs for ${KVER}"
 # --- Cleanup (60-system.sh cleaned up before this step ran) -------------------
 dnf5 clean all
 rm -rf /var/log/dnf5* /var/lib/dnf /tmp/* || true
+
+# --- Theme downloads: the image's key (system_files, copied by 60-system.sh) -----------
+test -s /usr/share/gladsheim/keys/allowed_signers
+# Theme downloads are checked with ssh-keygen -Y against the image's key (themes@gladsheim);
+# the key line must parse, and a signature made with a throw-away key must be refused
+command -v ssh-keygen >/dev/null || dnf5 -y install --setopt=install_weak_deps=False openssh-clients
+command -v ssh-keygen
+K=$(mktemp -d)
+sed -n 's/^themes@gladsheim namespaces="gladsheim-theme" //p' /usr/share/gladsheim/keys/allowed_signers > "${K}/key.pub"
+ssh-keygen -l -f "${K}/key.pub"
+ssh-keygen -q -t ed25519 -N '' -f "${K}/other"
+echo test > "${K}/file"
+ssh-keygen -q -Y sign -f "${K}/other" -n gladsheim-theme "${K}/file"
+if ssh-keygen -Y verify -f /usr/share/gladsheim/keys/allowed_signers -I themes@gladsheim \
+        -n gladsheim-theme -s "${K}/file.sig" < "${K}/file"; then
+    echo "::error::a theme signed with another key was accepted"; exit 1
+fi
+rm -rf "${K}"
