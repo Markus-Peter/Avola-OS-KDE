@@ -71,7 +71,7 @@ switch() {
         exec sudo "$0" "$@"
     fi
     echo "Switching to ${REGISTRY}/${SPIN}:${channel} …"
-    bootc switch "${REGISTRY}/${SPIN}:${channel}"
+    bootc switch --enforce-container-sigpolicy "${REGISTRY}/${SPIN}:${channel}"
     echo "Done. The ${channel} image starts with the next reboot; the current one stays in the boot menu."
 }
 

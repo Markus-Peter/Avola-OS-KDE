@@ -113,9 +113,13 @@ systemctl enable rpm-ostreed-automatic.timer
 # image trusts all of them – so switching spin (mini → dx) is checked too, not
 # only updates of the same image. Per-image rules, not one for the whole
 # ghcr.io/markus-peter namespace: Starhaven lives there with its own key.
-# The default stays insecureAcceptAnything (podman/toolbox/distrobox pull other
-# images), so bootc's --enforce-container-sigpolicy can't be used; the rules
-# below are checked on every pull anyway.
+# Overall default "reject", with an explicit "accept anything" per transport
+# (scope "") so podman/toolbox/distrobox still pull any other image – the same
+# behaviour as Fedora's default for them. Needed because bootc refuses
+# --enforce-container-sigpolicy while the *overall* default is
+# insecureAcceptAnything (it checks only that one line); with it, bootc records
+# the image as ostree-image-signed. The per-spin sigstoreSigned rules are the
+# more specific scope and win for our images either way (Markus, 2026-12-16).
 IMAGE_VENDOR=${IMAGE_VENDOR,,}   # registry paths are lowercase
 if [[ -f "${CTX}/cosign.pub" ]]; then
     KEY=/etc/pki/containers/gladsheim.pub
@@ -144,8 +148,31 @@ if [[ -f "${CTX}/cosign.pub" ]]; then
            "${POLICY}" > /tmp/policy.json
         mv /tmp/policy.json "${POLICY}"
     done
+    TRANSPORTS=(docker docker-daemon containers-storage oci oci-archive docker-archive dir sif tarball)
+    jq --argjson t "$(printf '%s\n' "${TRANSPORTS[@]}" | jq -R . | jq -s .)" '
+        .default = [{"type":"reject"}]
+        | .transports = (.transports // {})
+        | reduce $t[] as $tr (.; .transports[$tr] = ((.transports[$tr] // {}) | if has("") then . else . + {"": [{"type":"insecureAcceptAnything"}]} end))
+        ' "${POLICY}" > /tmp/policy.json
+    mv /tmp/policy.json "${POLICY}"
+    chmod 644 "${POLICY}"
     echo "Signature rules for: ${SPINS[*]}"
-    jq -e --arg img "ghcr.io/${IMAGE_VENDOR}/${IMAGE_NAME}" '.transports.docker[$img][0].type == "sigstoreSigned"' "${POLICY}"
+    cat "${POLICY}"
+    # Checks: strict overall default (bootc's --enforce check reads only this),
+    # every spin signed, every transport podman/distrobox use still open
+    jq -e '.default == [{"type":"reject"}]' "${POLICY}"
+    for s in "${SPINS[@]}"; do
+        jq -e --arg img "ghcr.io/${IMAGE_VENDOR}/${s,,}" '.transports.docker[$img][0].type == "sigstoreSigned"' "${POLICY}"
+    done
+    for tr in "${TRANSPORTS[@]}"; do
+        jq -e --arg tr "${tr}" '.transports[$tr][""][0].type == "insecureAcceptAnything"' "${POLICY}" >/dev/null \
+            || { echo "::error::policy.json: transport ${tr} has no open default"; exit 1; }
+    done
+    # A real pull of another public image must still work under this policy
+    command -v skopeo >/dev/null || dnf5 -y install --setopt=install_weak_deps=False skopeo
+    rm -rf /tmp/policy-test
+    skopeo copy --retry-times 3 docker://quay.io/libpod/busybox:latest dir:/tmp/policy-test
+    rm -rf /tmp/policy-test
 fi
 
 # --- No Fedora logos ---------------------------------------------------------

@@ -32,11 +32,19 @@ project doc `claude/palettes-from-valhalla.md`).
   versions of itself; one unsigned push made installed Minimal systems reject
   every later update. The CI now refuses to build without the signing secret and
   checks it matches `cosign.pub`. **[in Gladsheim]**
-- **No `--enforce-container-sigpolicy` on Gladsheim.** bootc refuses the flag
-  when policy.json's *default* is `insecureAcceptAnything` – and Fedora's default
-  must stay that way for podman/toolbox/distrobox. Not needed: the per-image
-  `sigstoreSigned` rule for `ghcr.io/markus-peter/<image>` is checked on every
-  pull anyway (switch and updates). Use a plain `bootc switch`. (VM, 2026-12-12)
+- **`--enforce-container-sigpolicy` and the policy default.** bootc refuses
+  the flag while policy.json's *overall* `default` is `insecureAcceptAnything`
+  (ostree-ext checks only that one line). Fix (2026-12-16): overall default
+  `reject`, plus an explicit `"": insecureAcceptAnything` per transport
+  (docker, containers-storage, oci, …) so podman/toolbox/distrobox still pull
+  anything; the per-spin `sigstoreSigned` rules are the more specific scope.
+  The build checks all three and does a real `skopeo copy` of a public image.
+  With it, bootc records the image as `ostree-image-signed:…`;
+  `gladsheim-channel` uses the flag again. Note: an `ostree-unverified-registry`
+  reference does **not** switch policy.json off (bootc source:
+  `ContainerPolicyAllowInsecure` "defers to the containers-policy.json
+  default") – the per-image rule was enforced all along; only bootc's own
+  "strict default" demand was missing. **[in Gladsheim]**
 - **Signing policy details:** registry paths are lowercase (`${IMAGE_VENDOR,,}`);
   create `/etc/containers/policy.json` from `/usr/share/containers/policy.json`
   before adding the rule. **[in Gladsheim]**
@@ -233,7 +241,9 @@ project doc `claude/palettes-from-valhalla.md`).
   not a copy of the live system – Gladsheim's ISO installs the **`:stable`**
   channel (release channels, 2026-12-11), never `:dev`/`:latest`. Afterwards
   turn on signature checks:
-  `sudo bootc switch ghcr.io/markus-peter/<image>:stable`.
+  `sudo bootc switch ghcr.io/markus-peter/<image>:stable` (from another image;
+  once on Gladsheim: `gladsheim-channel stable`, which adds
+  `--enforce-container-sigpolicy`).
 - The live session must not update itself in the background.
 - ISO testing in a VM needs **UEFI firmware** (OVMF).
 - Pull the image into root's Podman storage before Titanoboa runs.

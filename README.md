@@ -38,7 +38,10 @@ Back to the previous system: choose it in the boot menu, or
 `sudo bootc rollback && systemctl reboot`. Once on Gladsheim, change channel
 with `gladsheim-channel testing|stable|dev`. Every Gladsheim image only accepts
 Gladsheim images signed with its key (rule per spin in
-`/etc/containers/policy.json`), on every switch and update.
+`/etc/containers/policy.json`), on every switch and update. Coming from
+another image (which doesn't know the key yet), run once after the first boot:
+`sudo bootc switch --enforce-container-sigpolicy ghcr.io/markus-peter/gladsheim-tuxedo-dx:dev`
+(or `gladsheim-channel dev`) – then bootc records the image as signed.
 
 ## Repo
 
