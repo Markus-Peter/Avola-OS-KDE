@@ -514,3 +514,15 @@ before publishing.
 - SDDM reads `/etc/sddm.conf` last: its `Current=` wins over conf.d – the helper puts it aside.
   Login themes live in /var/lib/gladsheim/sddm-themes, labelled like /usr/share/sddm/themes
   (`semanage fcontext -e`, 55-login.sh) so the greeter may read them.
+
+## Container policy test in the VM (2026-12-17)
+
+- Boot test (`boot-test.yml`) now reports the policy and real pulls. On
+  45.20261216.3: default `reject`, nine transports open, rules for both spins;
+  root `podman pull` (quay.io, docker.io) and `podman run` OK, `distrobox
+  create/enter` OK (Alpine toolbox), bootc's `--enforce` check passes.
+- Rootless podman failed in that VM: `newuidmap: write to uid_map failed` and
+  "Failed to check for setuid on /usr/bin/newuidmap" – the file capabilities
+  are missing in bcvk's ephemeral VM (Starhaven saw the same). Not the policy:
+  it fails before anything is pulled. Fix if wanted: make newuidmap/newgidmap
+  setuid as well (Starhaven does); check on a real install first.
