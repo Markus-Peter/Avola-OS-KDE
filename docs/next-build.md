@@ -4,8 +4,38 @@ Small changes Markus wants, but not worth a build of their own. Do them
 together with the next build that is started for a better reason, then
 delete the item here (and this file when it is empty).
 
-- (nothing queued – GRUB fix, splash, 5 s countdown and power buttons went into
-  build 45.20261214, 2026-12-14)
+Found in Markus' VM on 2026-12-16 (`gladsheim-tuxedo-dx:dev`, 45.20261216.1,
+installed with Anaconda in the Valhalla days, btrfs):
+
+1. **`gladsheim-channel status` crashes without root.** It runs
+   `bootc status --format json`, which answers only as root; as a normal user
+   the Python line gets empty input and prints a JSONDecodeError traceback.
+   Switching works (it re-runs itself with sudo). Fix: read the state in a
+   way that works unprivileged (e.g. `rpm-ostree status --json` over D-Bus),
+   or run bootc via sudo, and print a clean message if it still fails.
+2. **tmpfiles noise:** `"/home" / "/srv" / "/root" already exists and is not a
+   directory` on every boot (they are symlinks into /var on image systems).
+   Remove the offending rules at build time, as Starhaven does in
+   `bootc-rootfs.sh` (fail the build if upstream changes them).
+3. **`systemd-remount-fs.service` fails on Anaconda installs.** fstab has
+   `UUID=… / btrfs subvol=root,compress=zstd:1,ro`; `/` is now a composefs
+   overlay, and remounting it with those options fails ("overlay: No changes
+   allowed in reconfigure", mount exit 32). Harmless (/etc, /var writable),
+   fixed by hand in the VM by commenting out the `/` line (root comes from
+   `root=UUID=… rootflags=subvol=root`). To do: install from the Gladsheim ISO
+   in a VM and check whether it writes the same line. If yes, ship a small
+   oneshot that comments out exactly that `/` line once, only when `/` is a
+   composefs overlay, and keeps a backup of fstab.
+4. **Optional: `grub-boot-success.service` (user unit) fails** – it can't
+   write the GRUB env flag because `/boot` is read-only. Only effect: GRUB's
+   menu auto-hide doesn't learn about successful boots. Silence it (mask the
+   user unit in the image) or make the flag writable the way
+   `gladsheim-grub-sync` remounts `/boot`.
+
+Seen and harmless, nothing to do: `mcelog` fails in VMs (known); early udev
+"Unknown group render/video/kvm…" lines (the groups exist, /dev/dri and
+/dev/kvm have the right owners); a leftover `~/.XCompose` from the Omarchy
+days in Markus' home.
 
 Later, not for the next build:
 - A clean-up rule for old builds in the registry that only ever were `dev`.
