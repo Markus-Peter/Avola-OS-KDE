@@ -1,5 +1,6 @@
 #!/usr/bin/bash
-# File manager: Nautilus instead of Dolphin (Markus, 2026-12-10), with
+# File manager: Nautilus as the default (Markus, 2026-12-10), Dolphin also
+# installed (2026-12-17). Nautilus comes with
 # thumbnails for pictures, videos and PDFs, Space-bar previews (Sushi), phones
 # (MTP) and Windows shares (SMB). File search: GNOME's LocalSearch for
 # Nautilus; KDE's Baloo stays installed (Plasma needs its libraries) but is
@@ -7,21 +8,12 @@
 # Runs after 05-codecs.sh: video thumbnails use the full ffmpeg.
 set -euxo pipefail
 
-# --- Dolphin out ------------------------------------------------------------------
-# Only Dolphin and what needs it may go (no clean-up of shared libraries).
-rpm -qa --qf '%{NAME}\n' | sort -u > /tmp/pkgs-before
-if rpm -q dolphin >/dev/null 2>&1; then
-    dnf5 -y remove --setopt=clean_requirements_on_remove=False dolphin
-fi
-rpm -qa --qf '%{NAME}\n' | sort -u > /tmp/pkgs-after
-comm -23 /tmp/pkgs-before /tmp/pkgs-after > /tmp/pkgs-removed
-cat /tmp/pkgs-removed
-if grep -vE '^dolphin' /tmp/pkgs-removed > /tmp/pkgs-unexpected; then
-    echo "::error::removing Dolphin took more with it:"
-    cat /tmp/pkgs-unexpected
-    exit 1
-fi
-rm -f /tmp/pkgs-before /tmp/pkgs-after /tmp/pkgs-removed /tmp/pkgs-unexpected
+# --- Dolphin stays as a second file manager -------------------------------------------
+# Removed on 2026-12-10, back on 2026-12-17 (Markus: "small and useful").
+# Nautilus remains the default for folders (kde-mimeapps.list below); Dolphin
+# is in the menu. Its search works without Baloo (plain search, no index).
+dnf5 -y install --setopt=install_weak_deps=False dolphin ffmpegthumbs kdegraphics-thumbnailers
+rpm -q dolphin ffmpegthumbs kdegraphics-thumbnailers
 
 # --- Nautilus and its helpers ---------------------------------------------------------
 dnf5 -y install --setopt=install_weak_deps=False \

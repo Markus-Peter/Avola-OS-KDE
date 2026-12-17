@@ -5,7 +5,8 @@ step: 15-files.sh
 edition: mini
 hardware: [all]
 ---
-The file manager (Markus, 2026-12-10) – **Dolphin is removed**. With Sushi
+The default file manager (Markus, 2026-12-10); Dolphin is installed as well
+(2026-12-17, see Dolphin). With Sushi
 (Space = big preview), thumbnails for pictures (glycin, incl. WebP/AVIF/HEIC),
 videos (ffmpegthumbnailer, full codecs) and PDFs (papers-thumbnailer), phones
 (gvfs-mtp) and Windows shares (gvfs-smb). Default for folders; first in the

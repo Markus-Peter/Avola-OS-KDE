@@ -54,6 +54,9 @@ days in Markus' home.
   with "newuidmap: write to uid_map failed". Root podman, distrobox and the new
   policy were fine in the same VM (boot test 49928687402, 2026-12-17).
 
+- Dolphin back as a second file manager (Nautilus stays the default) –
+  15-files.sh, apps/Dolphin.md (Markus, 2026-12-17).
+
 Later, not for the next build:
 - A clean-up rule for old builds in the registry that only ever were `dev`.
 - Optional: channel line in the Gladsheim Center card, and a "GPU memory for
