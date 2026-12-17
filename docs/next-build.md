@@ -57,6 +57,12 @@ days in Markus' home.
 - Dolphin back as a second file manager (Nautilus stays the default) –
   15-files.sh, apps/Dolphin.md (Markus, 2026-12-17).
 
+- **Waiting for the next push (Markus 2026-12-17):** KDE shell `3a00240` + `2781f51`
+  (in the build chat's clone, not on GitHub yet) – Nautilus/GTK apps get the
+  theme's folder icons (GSettings + gtk settings.ini) and, for downloaded
+  themes, its colours (gtk.css block from the KDE scheme). With the next push:
+  push the shell, bump `KDE_SHELL_COMMIT`.
+
 Later, not for the next build:
 - A clean-up rule for old builds in the registry that only ever were `dev`.
 - Optional: channel line in the Gladsheim Center card, and a "GPU memory for
