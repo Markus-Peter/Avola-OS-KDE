@@ -61,6 +61,9 @@ days in Markus' home.
   settings.ini) and, for downloaded themes, its colours (gtk.css block from the
   KDE scheme) – KDE shell `1d9ad77` + `a70f0c1`, pinned 2026-12-18.
 
+- `DEFAULT_HOSTNAME="avola"` in os-release (new installs suggest "avola"
+  instead of "fedora"; existing machines keep their name) – Markus 2026-12-19.
+
 Later, not for the next build:
 - A clean-up rule for old builds in the registry that only ever were `dev`.
 - Optional: channel line in the Gladsheim Center card, and a "GPU memory for

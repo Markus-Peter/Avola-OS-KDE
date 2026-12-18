@@ -228,6 +228,7 @@ sed -i -E \
     -e 's#^SUPPORT_URL=.*#SUPPORT_URL="https://github.com/Markus-Peter/Avola-OS-KDE/issues"#' \
     -e 's#^BUG_REPORT_URL=.*#BUG_REPORT_URL="https://github.com/Markus-Peter/Avola-OS-KDE/issues"#' \
     -e '/^REDHAT_/d' \
+    -e 's/^DEFAULT_HOSTNAME=.*/DEFAULT_HOSTNAME="avola"/' \
     /usr/lib/os-release
 sed -i '/^ID=avola$/a ID_LIKE=fedora' /usr/lib/os-release
 {
@@ -246,6 +247,7 @@ grep -qx "PRETTY_NAME=\"Avola OS Gladsheim ${SHOWN} ${MILESTONE}\"" /usr/lib/os-
 grep -qx "IMAGE_VERSION=\"${GVERSION}\"" /usr/lib/os-release
 [[ $(grep -c '^ID=' /usr/lib/os-release) == 1 ]]
 grep -q '^LOGO=gladsheim-logo$' /usr/lib/os-release
+grep -qx 'DEFAULT_HOSTNAME="avola"' /usr/lib/os-release
 # dnf must still see Fedora 45 (from fedora-release, not from ID)
 rpm -q fedora-release-common
 [[ $(rpm -E %fedora) == 45 ]]
