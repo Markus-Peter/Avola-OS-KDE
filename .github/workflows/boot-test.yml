@@ -144,6 +144,7 @@ jobs:
           else
             echo "rootless podman pull: FAILED"; tail -4 /tmp/rl.err
           fi
+          podman rmi -a -f >/dev/null 2>&1 || true      # the VM's disk is small (RAM)
           if command -v distrobox >/dev/null; then
             timeout 300 distrobox create --root --yes --name citest --image quay.io/toolbx-images/alpine-toolbox:latest >/tmp/db.log 2>&1 \
               && echo "distrobox create: OK" || { echo "distrobox create: FAILED"; tail -5 /tmp/db.log; }
@@ -161,6 +162,10 @@ jobs:
           echo "rpm %fedora: $(rpm -E %fedora)   toolbox.conf: $(tr '\n' ' ' < /etc/containers/toolbox.conf 2>&1)"
           rpm-ostree status -b 2>&1 | sed -n '1,6p'
           echo "flatpak remotes: $(flatpak remotes --columns=name 2>&1 | tr '\n' ' ')"
+          podman rmi -a -f >/dev/null 2>&1 || true
+          # the report runs as a system service: give toolbox a home and runtime dir
+          export HOME=/root XDG_CONFIG_HOME=/root/.config XDG_RUNTIME_DIR=/run/user/0
+          mkdir -p /root/.config /run/user/0 && chmod 700 /run/user/0
           if command -v toolbox >/dev/null; then
             if timeout 600 toolbox create -y citb >/tmp/tb.log 2>&1; then
               echo "toolbox create: OK ($(grep -o 'fedora-toolbox:[0-9]*' /tmp/tb.log | head -1))"
@@ -211,7 +216,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p /tmp/vmlogs
-          timeout 1200 bcvk ephemeral run --rm --memory 6G --vcpus 2 --output journal \
+          timeout 1200 bcvk ephemeral run --rm --memory 10G --vcpus 2 --output journal \
             --log-dir=journal,console=/tmp/vmlogs localhost/gladsheim-ci-test > /tmp/vm-stdout.txt 2>&1
           echo "bcvk exit: $?"
           jq -r 'select(.SYSLOG_IDENTIFIER == "ci-report") | .MESSAGE' /tmp/vmlogs/journal.json > "${RUNNER_TEMP}/report.txt" 2>/dev/null || true
