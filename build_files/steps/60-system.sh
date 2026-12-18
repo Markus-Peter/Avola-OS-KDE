@@ -126,6 +126,16 @@ if [[ -f "${CTX}/cosign.pub" ]]; then
     install -Dm644 "${CTX}/cosign.pub" "${KEY}"
     mapfile -t SPINS < <(find "${CTX}/spins" -maxdepth 1 -name '*.md' -printf '%f\n' | sed 's/\.md$//' | sort)
     printf '%s\n' "${SPINS[@]}" | grep -qx "${IMAGE_NAME}"
+    # Image rename Gladsheim → Avola OS (2026-12-18): images also trust the other
+    # name of each spin, same key – so the one-time switch between old and new
+    # name is signature-checked in both directions. Remove once every machine has
+    # switched and the old packages are deleted.
+    for s in "${SPINS[@]}"; do
+        case ${s} in
+            gladsheim-tuxedo-*)   SPINS+=("avola-os-kde-tuxedo-${s#gladsheim-tuxedo-}") ;;
+            avola-os-kde-tuxedo-*) SPINS+=("gladsheim-tuxedo-${s#avola-os-kde-tuxedo-}") ;;
+        esac
+    done
     {
         echo "docker:"
         for s in "${SPINS[@]}"; do
