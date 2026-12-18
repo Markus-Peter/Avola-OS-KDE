@@ -1,9 +1,17 @@
-# Gladsheim – notes for Claude
+# Avola OS – KDE (Gladsheim) – notes for Claude
 
-Gladsheim is Markus's image-based (bootc) Fedora Atomic system with KDE Plasma
-(Kinoite base), built in GitHub Actions and published on ghcr.io. Successor of
-the Valhalla builds (COSMIC, Minimal, ROG, Hyprland). Owner: Markus (Austria,
-German keyboard; English system language).
+**Avola OS** ("A Vault Of Lovely Apps") is the name of Markus's distro family
+(2026-12-18). This repo, `Markus-Peter/Avola-OS-KDE` (until then `Gladsheim`),
+builds **Gladsheim**, the KDE edition: image-based (bootc) Fedora Atomic with
+KDE Plasma (Kinoite base), built in GitHub Actions and published on ghcr.io as
+`avola-os-kde-tuxedo-*`. Successor of the Valhalla builds. Owner: Markus
+(Austria, German keyboard; English system language).
+
+**Names:** "Avola OS" where people read it, `avola` for technical ids,
+`Avola-OS-…` for repos. Gladsheim stays the edition's name, so Gladsheim
+Center/Settings, the `gladsheim-*` commands and units, `/usr/share/gladsheim`
+and the key `gladsheim.pub` keep their names. Old → new map: project doc
+`claude/name-change-avola-os.md`.
 
 **Claude CLI in the VM: read `docs/claude-cli-handover.md`** (message from the shell chat).
 
@@ -23,8 +31,9 @@ small changes queued to ride along with the next build.
 - Few outside dependencies, pinned with checksums (exception: Claude Desktop).
 - The look starts from scratch: don't bring back the Valhalla icon sets.
 - Release channels: CI only ever pushes `dev`; `testing`/`stable`/`latest`
-  only through promote.yml. The ISO installs `:stable`. Keep `ID=fedora` and
-  `VERSION_ID=45` in os-release.
+  only through promote.yml. The ISO installs `:stable`. os-release:
+  `ID=avola`, `ID_LIKE=fedora`, **keep `VERSION_ID=45`** (dnf, repos, toolbox);
+  version tags stay `45.YYYYMMDD`, people read "Avola OS Gladsheim 26.12.18 alpha".
 - Licences: nothing that may not be redistributed goes into the image
   (Claude Desktop, VS Code → `source: menu`, installed by `gladsheim-app`);
   no libdvdcss; never recolour brand logos. See lessons-learned "Licences".
@@ -47,13 +56,16 @@ small changes queued to ride along with the next build.
 
 Editions: `mini` ⊂ `standard` ⊂ `dx` – an app note's `edition` is the lowest
 edition that includes it. Hardware: `amd`, `nvidia`, `rog`, `tuxedo`, or `all`.
-Spins now: `gladsheim-tuxedo-dx` (main one from 2026-12-12) and
-`gladsheim-tuxedo-mini` (to be dropped once dx is mature); `standard` skipped.
+Spins now: `avola-os-kde-tuxedo-dx` (main one) and `avola-os-kde-tuxedo-mini`
+(to be dropped once dx is mature); `standard` skipped. Until 2026-12-18 they were
+`gladsheim-tuxedo-*`; 60-system.sh gives every image signature rules for both
+names (remove once all machines have switched and the old packages are gone).
 An rpm note may list several packages: `id: [a, b, c]`.
 
 Add an app: new note in `apps/`, run `python3 build_files/apps.py check`.
 Add a spin: new note in `spins/` (file name = image name).
 
-Related repos: `Markus-Peter/Gladsheim-KDE-shell` (widgets, layout switches),
-`Markus-Peter/themes` (palettes, icons, wallpapers) – both pinned by the image
-once they exist.
+Related repos: `Markus-Peter/Avola-OS-KDE-Shell` (widgets, layout switches;
+was `Gladsheim-KDE-shell`), `Markus-Peter/Avola-OS-Themes` (themes, colour-maker;
+was `themes`), `Markus-Peter/Linux-Apps` (Bootc Image Switcher) – all pinned by
+commit in `build_files/versions.env`.

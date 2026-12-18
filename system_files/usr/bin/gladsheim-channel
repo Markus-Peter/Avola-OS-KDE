@@ -14,7 +14,7 @@
 set -euo pipefail
 
 # shellcheck source=/dev/null
-source /usr/share/gladsheim/spin.env          # SPIN=gladsheim-tuxedo-mini …
+source /usr/share/gladsheim/spin.env          # SPIN=avola-os-kde-tuxedo-dx …
 REGISTRY=ghcr.io/markus-peter
 
 # The booted and the staged image reference. rpm-ostree answers normal users (over D-Bus);

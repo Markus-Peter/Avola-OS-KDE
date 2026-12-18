@@ -14,8 +14,8 @@ on:
       spin:
         description: "Image (spin)"
         type: choice
-        options: [gladsheim-tuxedo-dx, gladsheim-tuxedo-mini]
-        default: gladsheim-tuxedo-dx
+        options: [avola-os-kde-tuxedo-dx, avola-os-kde-tuxedo-mini]
+        default: avola-os-kde-tuxedo-dx
       from:
         description: "Tag or digest to promote (e.g. dev, 45.20261211, sha256:…)"
         required: true

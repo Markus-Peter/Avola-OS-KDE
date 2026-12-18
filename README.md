@@ -1,14 +1,25 @@
-# Gladsheim
+# Avola OS – KDE (Gladsheim)
 
-Image-based (bootc) **Fedora Atomic with KDE Plasma**, one repo for all spins.
+**Avola OS** – *A Vault Of Lovely Apps* – is a family of image-based Linux systems.
+This repo builds **Gladsheim**, the KDE edition: **Fedora Atomic (Kinoite) with KDE
+Plasma**, as signed bootc images on ghcr.io, one repo for all spins. (Until
+2026-12-18 the repo was `Markus-Peter/Gladsheim`; GitHub forwards the old address.)
 
 | Spin | Image | Status |
 |---|---|---|
-| TUXEDO dx | `ghcr.io/markus-peter/gladsheim-tuxedo-dx` | new 2026-12-12; will replace mini once mature |
-| TUXEDO mini | `ghcr.io/markus-peter/gladsheim-tuxedo-mini` | first build |
+| TUXEDO dx | `ghcr.io/markus-peter/avola-os-kde-tuxedo-dx` | main spin; will replace mini once mature |
+| TUXEDO mini | `ghcr.io/markus-peter/avola-os-kde-tuxedo-mini` | first spin |
 
+Until 2026-12-18 the images were `gladsheim-tuxedo-dx` / `-mini` (no new builds there).
 Channels per image: `dev` (every build) → `testing` → `stable` (promote.yml).
+Version tags stay `45.YYYYMMDD` (Fedora major + build date); people read
+"Avola OS Gladsheim 26.12.18 alpha" in the boot menu and About.
 Planned: hardware spins `amd`, `nvidia`, `rog`; `standard` edition skipped for now.
+
+Related repos: [`Avola-OS-KDE-Shell`](https://github.com/Markus-Peter/Avola-OS-KDE-Shell)
+(the Plasma applets and commands), [`Avola-OS-Themes`](https://github.com/Markus-Peter/Avola-OS-Themes)
+(themes, colour-maker), [`Linux-Apps`](https://github.com/Markus-Peter/Linux-Apps)
+(Bootc Image Switcher). The Omarchy/Hyprland edition (Starhaven) has its own repo.
 
 ## What's in an image
 
@@ -27,21 +38,74 @@ all apps as a table, with a view per spin. Every build also writes a
   `docker` = Podman, …), Tailscale, VPN tools, HP printing; GPU memory for AI
   set automatically on first boot.
 
-## Switch an existing atomic system to Gladsheim
+## Switch an existing atomic system to Avola OS KDE
 
 ```bash
-sudo bootc switch ghcr.io/markus-peter/gladsheim-tuxedo-dx:dev
+sudo bootc switch ghcr.io/markus-peter/avola-os-kde-tuxedo-dx:dev
 systemctl reboot
 ```
 
 Back to the previous system: choose it in the boot menu, or
-`sudo bootc rollback && systemctl reboot`. Once on Gladsheim, change channel
-with `gladsheim-channel testing|stable|dev`. Every Gladsheim image only accepts
-Gladsheim images signed with its key (rule per spin in
-`/etc/containers/policy.json`), on every switch and update. Coming from
-another image (which doesn't know the key yet), run once after the first boot:
-`sudo bootc switch --enforce-container-sigpolicy ghcr.io/markus-peter/gladsheim-tuxedo-dx:dev`
+`sudo bootc rollback && systemctl reboot`. Once on Avola OS, change channel
+with `gladsheim-channel testing|stable|dev` or the Bootc Image Switcher. Every
+image only accepts our images signed with its key (a rule per spin in
+`/etc/containers/policy.json`), on every switch and update. Coming from another
+image (which doesn't know the key yet), run once after the first boot:
+`sudo bootc switch --enforce-container-sigpolicy ghcr.io/markus-peter/avola-os-kde-tuxedo-dx:dev`
 (or `gladsheim-channel dev`) – then bootc records the image as signed.
+
+**From a `gladsheim-tuxedo-*` image** (before the rename): images from
+45.20261218.1 on already trust the new names, so the switch above is
+signature-checked – run it with `--enforce-container-sigpolicy`.
+
+## Credits
+
+Avola OS Gladsheim is built on the work of many people. It is **based on Fedora
+Atomic KDE (Fedora Kinoite)** and adds a selection of apps, a few own tools and a
+look – everything else is theirs. Thank you:
+
+- **[The Fedora Project](https://fedoraproject.org/)** – Fedora Linux and Fedora
+  Kinoite, the base image (`quay.io/fedora-ostree-desktops/kinoite`). Avola OS is
+  not affiliated with or endorsed by the Fedora Project; Fedora's logos are
+  replaced by `generic-logos`, as their trademark guidelines ask.
+- **[KDE](https://kde.org/)** – Plasma, KWin, Dolphin, Konsole, Yakuake, Discover,
+  Breeze and the rest of the desktop; our applets only build on top of them.
+- **[bootc](https://github.com/bootc-dev/bootc), [OSTree](https://ostreedev.github.io/ostree/)
+  and [rpm-ostree](https://github.com/coreos/rpm-ostree)** – image-based updates,
+  rollbacks and the rechunking that keeps downloads small; the bootc project's
+  GitHub actions and `bcvk` run our VM boot test.
+- **[Universal Blue](https://universal-blue.org/)** (Bluefin, Aurora, Bazzite) –
+  the example for building, signing and shipping Fedora Atomic images this way.
+- **[Sigstore / cosign](https://www.sigstore.dev/)** and
+  **[Podman](https://podman.io/) / [skopeo](https://github.com/containers/skopeo)** –
+  signing, signature checks and the container tooling.
+- **[TUXEDO Computers](https://www.tuxedocomputers.com/)** – `tuxedo-drivers` and
+  the TUXEDO Control Center for the InfinityBook.
+- **[RPM Fusion](https://rpmfusion.org/)** – multimedia codecs and Steam.
+- **[GNOME](https://www.gnome.org/)** – Nautilus, Sushi and LocalSearch.
+- **[Mozilla](https://www.mozilla.org/)** – Firefox.
+- **[Flathub](https://flathub.org/)**, **[Homebrew](https://brew.sh/)**,
+  **[Distrobox](https://distrobox.it/)** and **[Toolbx](https://containertoolbx.org/)** –
+  where the apps outside the image come from.
+- **[Valve](https://store.steampowered.com/)** (Steam, Gamescope),
+  **[Feral Interactive](https://github.com/FeralInteractive/gamemode)** (GameMode),
+  **[MangoHud](https://github.com/flightlessmango/MangoHud)**,
+  **[libvirt](https://libvirt.org/) / [QEMU](https://www.qemu.org/) /
+  [virt-manager](https://virt-manager.org/)**, **[Tailscale](https://tailscale.com/)**,
+  **[WireGuard](https://www.wireguard.com/)**, **[HPLIP](https://developers.hp.com/hp-linux-imaging-and-printing)**.
+- **[Kröhnkite](https://github.com/anametologin/krohnkite)** – tiling for KWin.
+- **[JetBrains Mono](https://www.jetbrains.com/lp/mono/)** – the boot menu font.
+- **[claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian)** –
+  the Linux build of Claude Desktop that the app menu installs on request;
+  **[Anthropic](https://www.anthropic.com/)** – Claude Code and Claude Desktop
+  (installed into your home on request, not part of the image).
+- **[Microsoft Visual Studio Code](https://code.visualstudio.com/)** – installed
+  on request from Microsoft, not part of the image.
+- The **Valhalla** builds this repo grew out of, and everyone whose packages,
+  bug reports and documentation made the lessons in `docs/lessons-learned.md`
+  possible.
+
+All trademarks belong to their owners. If we missed someone, please open an issue.
 
 ## Repo
 

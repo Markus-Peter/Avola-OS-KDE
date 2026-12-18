@@ -39,9 +39,17 @@ ARG SPIN
 ARG IMAGE_VENDOR=markus-peter
 # Fedora major + build date (set by CI; "dev" for local builds)
 ARG IMAGE_VERSION=dev
-LABEL org.opencontainers.image.description="Gladsheim – Fedora Atomic KDE (${SPIN})" \
+# Shown on the image's page on ghcr.io. org.avola.base: the Bootc Image Switcher
+# only offers images with the same base (Fedora here, Arch for Starhaven later).
+LABEL org.opencontainers.image.title="Avola OS Gladsheim (${SPIN})" \
+      org.opencontainers.image.description="Avola OS – A Vault Of Lovely Apps. Gladsheim, the KDE edition: Fedora Atomic (Kinoite) with KDE Plasma, image-based and signed, built for the TUXEDO InfinityBook (${SPIN})." \
       org.opencontainers.image.version="${IMAGE_VERSION}" \
-      org.opencontainers.image.source="https://github.com/Markus-Peter/Gladsheim" \
+      org.opencontainers.image.source="https://github.com/Markus-Peter/Avola-OS-KDE" \
+      org.opencontainers.image.url="https://github.com/Markus-Peter/Avola-OS-KDE" \
+      org.opencontainers.image.documentation="https://github.com/Markus-Peter/Avola-OS-KDE#readme" \
+      org.opencontainers.image.vendor="Markus Peter" \
+      org.avola.base="fedora" \
+      org.avola.edition="gladsheim" \
       containers.bootc="1"
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \

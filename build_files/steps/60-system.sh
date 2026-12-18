@@ -199,33 +199,60 @@ fi
 bash "${CTX}/build_files/check-desktop.sh"
 
 # --- os-release ---------------------------------------------------------------
-# PRETTY_NAME leads with Gladsheim and says what it is based on (Fedora's
-# trademark guidelines allow "based on Fedora"). NAME and ID stay fedora:
-# dnf, bootc and the package repos rely on them. LOGO = the Gladsheim icon (a placeholder "X" for now).
+# Avola OS (2026-12-18): NAME/ID are ours, ID_LIKE=fedora tells tools it is
+# Fedora underneath; VERSION_ID stays Fedora's "45" (dnf takes $releasever from
+# fedora-release, repos and toolbox use the Fedora version). VARIANT = the KDE
+# edition. Fedora's trademark guidelines allow "based on Fedora" – it is in VERSION.
+# What people read (boot menu, About): "Avola OS Gladsheim 26.12.18 alpha" – made
+# from the same date as the image tag 45.20261218, which stays the machine version
+# (IMAGE_VERSION, promote, the switcher). A second build that day: 26.12.18.1.
 echo "os-release from the base image:"; cat /usr/lib/os-release
-# Version = Gladsheim's own (Fedora major + build date, from CI) plus the
-# milestone word until 1.0; VERSION_ID stays Fedora's "45" (dnf, repos).
 MILESTONE=alpha
 GVERSION=${IMAGE_VERSION:-dev}
+if [[ ${GVERSION} =~ ^[0-9]+\.20([0-9]{2})([0-9]{2})([0-9]{2})(\.[0-9]+)?$ ]]; then
+    SHOWN="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
+else
+    SHOWN=${GVERSION}
+fi
 sed -i -E \
-    -e "s/^VARIANT=.*/VARIANT=\"Gladsheim\"/" \
-    -e "s/^VARIANT_ID=.*/VARIANT_ID=${IMAGE_NAME}/" \
-    -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Gladsheim ${GVERSION} ${MILESTONE} (based on Fedora)\"/" \
-    -e "s/^VERSION=.*/VERSION=\"${GVERSION} ${MILESTONE}\"/" \
+    -e 's/^NAME=.*/NAME="Avola OS"/' \
+    -e 's/^ID=.*/ID=avola/' \
+    -e '/^ID_LIKE=/d' \
+    -e '/^VARIANT=/d' -e '/^VARIANT_ID=/d' \
+    -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Avola OS Gladsheim ${SHOWN} ${MILESTONE}\"/" \
+    -e "s/^VERSION=.*/VERSION=\"${SHOWN} ${MILESTONE} (Gladsheim, based on Fedora 45)\"/" \
     -e '/^IMAGE_VERSION=/d' \
     -e 's/^LOGO=.*/LOGO=gladsheim-logo/' \
-    -e 's#^HOME_URL=.*#HOME_URL="https://github.com/Markus-Peter/Gladsheim"#' \
-    -e 's#^DOCUMENTATION_URL=.*#DOCUMENTATION_URL="https://github.com/Markus-Peter/Gladsheim"#' \
-    -e 's#^BUG_REPORT_URL=.*#BUG_REPORT_URL="https://github.com/Markus-Peter/Gladsheim/issues"#' \
+    -e 's#^HOME_URL=.*#HOME_URL="https://github.com/Markus-Peter/Avola-OS-KDE"#' \
+    -e 's#^DOCUMENTATION_URL=.*#DOCUMENTATION_URL="https://github.com/Markus-Peter/Avola-OS-KDE"#' \
+    -e 's#^SUPPORT_URL=.*#SUPPORT_URL="https://github.com/Markus-Peter/Avola-OS-KDE/issues"#' \
+    -e 's#^BUG_REPORT_URL=.*#BUG_REPORT_URL="https://github.com/Markus-Peter/Avola-OS-KDE/issues"#' \
+    -e '/^REDHAT_/d' \
     /usr/lib/os-release
-echo "IMAGE_VERSION=\"${GVERSION}\"" >> /usr/lib/os-release
+sed -i '/^ID=avola$/a ID_LIKE=fedora' /usr/lib/os-release
+{
+    echo 'VARIANT="Gladsheim (KDE)"'
+    echo 'VARIANT_ID=gladsheim'
+    echo "IMAGE_VERSION=\"${GVERSION}\""
+    echo "IMAGE_NAME=\"${IMAGE_NAME}\""
+} >> /usr/lib/os-release
 cat /usr/lib/os-release
-grep -q '^PRETTY_NAME="Gladsheim .* (based on Fedora)"$' /usr/lib/os-release
-grep -qx "VERSION=\"${GVERSION} ${MILESTONE}\"" /usr/lib/os-release
-grep -qx "IMAGE_VERSION=\"${GVERSION}\"" /usr/lib/os-release
+grep -qx 'NAME="Avola OS"' /usr/lib/os-release
+grep -qx 'ID=avola' /usr/lib/os-release
+grep -qx 'ID_LIKE=fedora' /usr/lib/os-release
 grep -qx 'VERSION_ID=45' /usr/lib/os-release
-grep -q '^ID=fedora$' /usr/lib/os-release
+grep -qx 'VARIANT_ID=gladsheim' /usr/lib/os-release
+grep -qx "PRETTY_NAME=\"Avola OS Gladsheim ${SHOWN} ${MILESTONE}\"" /usr/lib/os-release
+grep -qx "IMAGE_VERSION=\"${GVERSION}\"" /usr/lib/os-release
+[[ $(grep -c '^ID=' /usr/lib/os-release) == 1 ]]
 grep -q '^LOGO=gladsheim-logo$' /usr/lib/os-release
+# dnf must still see Fedora 45 (from fedora-release, not from ID)
+rpm -q fedora-release-common
+[[ $(rpm -E %fedora) == 45 ]]
+# toolbox picks its container from os-release's ID – tell it to keep using
+# Fedora 45 (toolbox's own setting, /etc/containers/toolbox.conf)
+mkdir -p /etc/containers
+printf '[general]\ndistro = "fedora"\nrelease = "45"\n' > /etc/containers/toolbox.conf
 test -f /usr/share/icons/hicolor/scalable/apps/gladsheim-logo.svg
 
 # --- tmpfiles: no rules for /home, /srv, /root (next-build.md, VM 2026-12-16) --------------

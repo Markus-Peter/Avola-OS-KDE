@@ -65,5 +65,7 @@ Later, not for the next build:
 - A clean-up rule for old builds in the registry that only ever were `dev`.
 - Optional: channel line in the Gladsheim Center card, and a "GPU memory for
   AI" entry (card or System Settings).
-- Drop the `gladsheim-tuxedo-mini` spin once dx is mature and tested
+- Drop the `avola-os-kde-tuxedo-mini` spin (until 2026-12-18 `gladsheim-tuxedo-mini`) once dx is mature and tested
   (Markus, 2026-12-12).
+- After every machine runs `avola-os-kde-*`: delete the old `gladsheim-tuxedo-*`
+  packages on ghcr.io and the old-name signature rules in 60-system.sh.

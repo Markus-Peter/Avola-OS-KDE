@@ -13,8 +13,8 @@ on:
       spin:
         description: "Image (spin)"
         type: choice
-        options: [gladsheim-tuxedo-dx, gladsheim-tuxedo-mini]
-        default: gladsheim-tuxedo-dx
+        options: [avola-os-kde-tuxedo-dx, avola-os-kde-tuxedo-mini]
+        default: avola-os-kde-tuxedo-dx
       tag:
         description: "Image tag to test"
         default: dev
@@ -156,6 +156,22 @@ jobs:
           jq -e '.default[0].type != "insecureAcceptAnything"' /etc/containers/policy.json >/dev/null \
             && echo "bootc --enforce-container-sigpolicy: allowed by the policy" \
             || echo "bootc --enforce-container-sigpolicy: would be refused (default insecureAcceptAnything)"
+          echo "=== Avola OS: os-release ID and the tools that read it"
+          grep -E '^(NAME|ID|ID_LIKE|VERSION_ID|VARIANT|PRETTY_NAME|IMAGE_VERSION|IMAGE_NAME)=' /etc/os-release
+          echo "rpm %fedora: $(rpm -E %fedora)   toolbox.conf: $(tr '\n' ' ' < /etc/containers/toolbox.conf 2>&1)"
+          rpm-ostree status -b 2>&1 | sed -n '1,6p'
+          echo "flatpak remotes: $(flatpak remotes --columns=name 2>&1 | tr '\n' ' ')"
+          if command -v toolbox >/dev/null; then
+            if timeout 600 toolbox create -y citb >/tmp/tb.log 2>&1; then
+              echo "toolbox create: OK ($(grep -o 'fedora-toolbox:[0-9]*' /tmp/tb.log | head -1))"
+              timeout 300 toolbox run -c citb sh -c '. /etc/os-release; echo "toolbox run: OK ($PRETTY_NAME)"; dnf5 --version 2>/dev/null | head -1 || dnf --version | head -1; dnf -q repolist 2>&1 | head -3' 2>&1 | tail -5
+              toolbox rm -f citb >/dev/null 2>&1
+            else
+              echo "toolbox create: FAILED"; tail -5 /tmp/tb.log
+            fi
+          else
+            echo "toolbox: not installed"
+          fi
           echo "=== errors this boot"
           journalctl -b -p err --no-pager -o short-monotonic 2>&1 | grep -v -E 'Failed to resolve group' | tail -50
           echo "=== failed units:"

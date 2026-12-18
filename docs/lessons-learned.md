@@ -526,3 +526,33 @@ before publishing.
   are missing in bcvk's ephemeral VM (Starhaven saw the same). Not the policy:
   it fails before anything is pulled. Fix if wanted: make newuidmap/newgidmap
   setuid as well (Starhaven does); check on a real install first.
+
+## Rename to Avola OS (2026-12-18)
+
+- Repos renamed on GitHub (Settings → Repository name): `Gladsheim` →
+  `Avola-OS-KDE`, `Gladsheim-KDE-shell` → `Avola-OS-KDE-Shell`, `themes` →
+  `Avola-OS-Themes`. GitHub forwards the old addresses (git, API, web), keeps
+  branches, secrets and Actions. Never create a repo under an old name – that
+  breaks the forward. Starhaven still uses the old themes address until its own
+  rename.
+- **Image rename with a bridge build:** the last `gladsheim-tuxedo-*` build
+  (45.20261218.1) already carried `sigstoreSigned` rules for the new names
+  (same key), so the one-time `bootc switch --enforce-container-sigpolicy …
+  avola-os-kde-tuxedo-dx:dev` is signature-checked. The new images keep rules for
+  the old names too (switching back). New ghcr.io packages start private: set
+  them to public after the first push.
+- **os-release:** `NAME="Avola OS"`, `ID=avola`, `ID_LIKE=fedora`,
+  `VARIANT="Gladsheim (KDE)"`, `VARIANT_ID=gladsheim`; **`VERSION_ID=45` stays**
+  – dnf takes `$releasever` from `fedora-release`, the repos and toolbox need the
+  Fedora version. toolbox picks its container from `ID`, so the image ships
+  `/etc/containers/toolbox.conf` (`distro = "fedora"`, `release = "45"`, toolbox's
+  own setting). The build checks all of it; the boot test creates a toolbox and
+  runs dnf in it.
+- **Versions:** tags stay `45.YYYYMMDD(.N)` (promote, the switcher and the build
+  counter rely on them); boot menu / About show the same date as
+  "26.12.18(.N) alpha" (`PRETTY_NAME`); `IMAGE_VERSION` and `IMAGE_NAME` in
+  os-release keep the machine names.
+- OCI labels for the ghcr.io page: title, description, source/url/documentation,
+  vendor, plus `org.avola.base=fedora` and `org.avola.edition=gladsheim` (the
+  switcher's "same base" filter; the `org.gladsheim.base` it once planned was
+  never built).

@@ -1,4 +1,4 @@
-name: Build Gladsheim
+name: Build Avola OS KDE
 
 on:
   push:

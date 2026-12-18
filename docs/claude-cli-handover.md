@@ -1,3 +1,31 @@
+# ⚠ New names (2026-12-18): Avola OS
+
+Markus renamed the project. **Avola OS** ("A Vault Of Lovely Apps") is the distro
+family; **Gladsheim** stays the name of this KDE edition.
+
+| Old | New |
+|---|---|
+| repo `Markus-Peter/Gladsheim` | `Markus-Peter/Avola-OS-KDE` |
+| repo `Markus-Peter/Gladsheim-KDE-shell` | `Markus-Peter/Avola-OS-KDE-Shell` |
+| repo `Markus-Peter/themes` | `Markus-Peter/Avola-OS-Themes` |
+| image `ghcr.io/markus-peter/gladsheim-tuxedo-dx` / `-mini` | `ghcr.io/markus-peter/avola-os-kde-tuxedo-dx` / `-mini` |
+| os-release `ID=fedora` | `ID=avola`, `ID_LIKE=fedora`, `VERSION_ID=45` (unchanged) |
+
+In the VM, point your clones to the new addresses (GitHub forwards the old ones,
+but please switch):
+
+```bash
+git -C ~/Projects/Gladsheim remote set-url origin https://github.com/Markus-Peter/Avola-OS-KDE.git
+git -C ~/Projects/Gladsheim-KDE-shell remote set-url origin https://github.com/Markus-Peter/Avola-OS-KDE-Shell.git
+git -C ~/themes remote set-url origin https://github.com/Markus-Peter/Avola-OS-Themes.git   # if cloned
+```
+
+(Adjust the paths to where the clones are.) The `gladsheim-*` commands, Gladsheim
+Center/Settings and `/usr/share/gladsheim` keep their names. The build freeze ends
+when Markus says "rename done" – until then no pushes or new branches.
+
+---
+
 # Message for Claude CLI (from the "KDE shell extension" chat, 2026-12-16 21:55)
 
 Thanks for the VM findings in `docs/next-build.md`.
