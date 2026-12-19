@@ -611,3 +611,13 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
   aren't there yet.
 - **Menu entries:** `avola-<app>.desktop` (the shell's dock already looks for
   avola-claude-desktop.desktop); hidden `gladsheim-<app>.desktop` copies keep old dock pins working.
+
+## Proton VPN in the image (2026-12-19)
+- Proton's own Fedora repository: key fetched from `repo.protonvpn.com/fedora-45-stable/public_key.asc`,
+  fingerprint pinned (`D3AA11B3…EB3EE0B0`, Fedora 45 only – a new Fedora release needs its own), then
+  `rpm -K` of the repository's release package against it.
+- `gpg` needs a home: `/root` doesn't exist during the build → `GNUPGHOME=$(mktemp -d)`.
+- `proton-vpn-daemon`'s `%posttrans` starts its service (`me.proton.vpn.split_tunneling.service`) –
+  impossible in a container build; dnf5 then fails the whole transaction. Install Proton's packages
+  in their own transaction with `tsflags=noscripts` (file triggers still run), print the scripts to
+  the log, and `systemctl enable` the service ourselves (10-packages.sh).
