@@ -97,6 +97,21 @@ for d in /usr/share/plasma/look-and-feel/*/contents/defaults; do
     [[ $(kreadconfig6 --file "${d}" --group Wallpaper --key Image) == avola-arches ]]
 done
 
+# --- Splash after login: Avola's (Markus 2026-12-19, claude/avola-lock-and-afterlogin-handover.md)
+# The boot splash's look – logo + tagline, a gold line that fills while Plasma starts. A KDE
+# Look-and-Feel package with only a splash; set as KSplash's default for every user (KDE's own
+# setting, a user can still pick another in System Settings → Splash Screen). The shell's install
+# removes an older ksplashrc, so this runs after it.
+rm -rf /usr/share/plasma/look-and-feel/avola-afterlogin
+cp -a /tmp/themes/dist/avola/lookandfeel/avola-afterlogin /usr/share/plasma/look-and-feel/avola-afterlogin
+chmod -R u=rwX,go=rX /usr/share/plasma/look-and-feel/avola-afterlogin
+python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); assert m["KPlugin"]["Id"]=="avola-afterlogin" and m["KPackageStructure"]=="Plasma/LookAndFeel"' \
+    /usr/share/plasma/look-and-feel/avola-afterlogin/metadata.json
+test -f /usr/share/plasma/look-and-feel/avola-afterlogin/contents/splash/Splash.qml
+test -f /usr/share/plasma/look-and-feel/avola-afterlogin/contents/splash/images/logo-tagline.svg
+kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Engine KSplashQML
+kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme avola-afterlogin
+
 # --- Avola's default look: the "avola" palette (Markus 2026-12-19, project doc
 # claude/avola-default-look-handover.md) – dark surfaces + Avola gold, light with #B08A1E.
 # Only this one palette; every other palette stays out of the image ("clean KDE", 2026-12-15).
@@ -171,10 +186,10 @@ if [[ ! -s /tmp/kv.txt ]]; then
 fi
 rm -f /tmp/kv.txt
 
-# Default Plasma style: Breeze + the dock-icon halo; splash after login: KDE's own
+# Default Plasma style: Breeze + the dock-icon halo; splash after login: Avola's (avola-afterlogin)
 grep -qx 'name=avola' /etc/xdg/plasmarc
 test ! -e /usr/share/plasma/look-and-feel/org.gladsheim.splash
-test ! -e /etc/xdg/ksplashrc
+[[ $(kreadconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme) == avola-afterlogin ]]
 # Only Avola's own palette is in the image (avola-dark/light); no other palettes
 ls /usr/share/avola/themes/env > /tmp/palettes.txt
 [[ $(tr '\n' ' ' < /tmp/palettes.txt) == "avola-dark.env avola-light.env " ]] \

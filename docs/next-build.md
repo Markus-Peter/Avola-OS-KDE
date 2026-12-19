@@ -103,3 +103,13 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
   - Shell pinned: `868c228` (Avola palette by its env files, Avola gold accent, glow 35/35/20, "Use" resets).
   - VM check: "Use" on Avola → dark surfaces + gold, soft gold glow around bar and dock; light →
     light surfaces, accent #B08A1E.
+- **Splash after login + lock-screen wallpaper** (Markus 2026-12-19, project doc
+  `claude/avola-lock-and-afterlogin-handover.md`) – local commit, NOT pushed, with the default look:
+  - Themes pin `4a19b7f` (includes `8291280`): `dist/avola/lookandfeel/avola-afterlogin` →
+    `/usr/share/plasma/look-and-feel/avola-afterlogin`, default in `/etc/xdg/ksplashrc`
+    (`[KSplash] Theme=avola-afterlogin`; the shell's install only removes an old ksplashrc – it has
+    no splash of its own any more, so nothing to agree on).
+  - `/etc/xdg/kscreenlockerrc`: lock-screen wallpaper for new users = Avola Arches (55-login.sh –
+    it used to delete this file). The shell keeps it in step with the desktop wallpaper later.
+  - VM check: after login the Avola splash (logo, tagline, gold line); Meta+L → Arches + gold accent;
+    once the shell part is in, ◀ ▶ changes the lock screen too.

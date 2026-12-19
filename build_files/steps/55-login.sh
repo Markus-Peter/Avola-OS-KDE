@@ -48,8 +48,18 @@ fc-list : family > /tmp/font-families.txt   # no early-exit pipe (pipefail would
 grep -q 'Adwaita Sans' /tmp/font-families.txt
 rm -f /tmp/font-families.txt
 LOGIN_THEME=avola
-# No Avola lock-screen backdrop or user picture any more – KDE's own
+# Lock screen: KDE's own (Plasma 6.1+ loads no lock screen from themes; colours and accent follow
+# the Plasma colours by themselves). Its wallpaper for new users is the Avola wallpaper, not KDE's
+# (Markus 2026-12-19: "I don't want to see the KDE background") – KDE's own setting; the shell keeps
+# it in step with the desktop wallpaper later. User picture: KDE's own.
 rm -f /etc/xdg/kscreenlockerrc
+test -f /usr/share/wallpapers/avola-arches/metadata.json
+kwriteconfig6 --file /etc/xdg/kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.image
+kwriteconfig6 --file /etc/xdg/kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image \
+    --group General --key Image "file:///usr/share/wallpapers/avola-arches/"
+cat /etc/xdg/kscreenlockerrc
+[[ $(kreadconfig6 --file /etc/xdg/kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image \
+    --group General --key Image) == "file:///usr/share/wallpapers/avola-arches/" ]]
 
 # --- Load test: SDDM's greeter in test mode, without a screen ---------------------
 # A theme with an error makes the greeter log "Fallback to embedded theme"; a
