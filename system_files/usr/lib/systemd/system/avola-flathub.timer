@@ -1,5 +1,5 @@
 [Unit]
-Description=Gladsheim: Flathub setup and the spin's Flatpaks, after the boot
+Description=Avola OS: Flathub setup and the spin's Flatpaks, after the boot
 
 [Timer]
 OnBootSec=2min

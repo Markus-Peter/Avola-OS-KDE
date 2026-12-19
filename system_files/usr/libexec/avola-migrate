@@ -1,0 +1,70 @@
+#!/usr/bin/bash
+# avola-migrate – the Avola rename (Markus 2026-12-19: "change everything to Avola"), machine side.
+# Runs at boot (avola-migrate.service), before the services that read these folders and before
+# the login screen. Moves what machines kept under the old name to the new one, once:
+#
+#   /var/lib/gladsheim/*  → /var/lib/avola/   (flathub.done, gpu-memory stamp, grub/, themes/,
+#                                              sddm-themes/ – downloaded themes and login screens)
+#   /etc/gladsheim/*      → /etc/avola/       (system-look.conf, gpu-memory.conf)
+#   /etc/modprobe.d/gladsheim-gpu-memory.conf         → avola-gpu-memory.conf
+#   /etc/sddm.conf.d/90-gladsheim-theme-login.conf    → 90-avola-theme-login.conf
+#
+# Paths inside the moved files that name the old folders are rewritten (a ThemeDir pointing at a
+# folder that is gone would break the login screen). The old folders become links to the new
+# ones, as a safety net. Files that already exist under the new name are never overwritten.
+# Remove this, its unit and the links once every machine has run it (see docs/next-build.md).
+set -euo pipefail
+R=${AVOLA_MIGRATE_ROOT:-}    # the build's test runs it against a scratch root
+
+log() { echo "avola-migrate: $*"; }
+moved=0
+
+move_dir() { # <old> <new>
+    local old=$1 new=$2
+    [[ -d ${old} && ! -L ${old} ]] || return 0
+    mkdir -p "${new}"
+    cp -a --update=none "${old}/." "${new}/"
+    rm -rf "${old}"
+    ln -s "${new}" "${old}"
+    log "${old} → ${new} (the old name is a link now)"
+    moved=1
+}
+
+move_file() { # <old> <new>
+    local old=$1 new=$2
+    [[ -f ${old} && ! -L ${old} ]] || return 0
+    if [[ -e ${new} ]]; then
+        log "${new} already exists – ${old} left as it is"
+        return 0
+    fi
+    mv "${old}" "${new}"
+    log "${old} → ${new}"
+    moved=1
+}
+
+move_dir "${R}/var/lib/gladsheim" "${R}/var/lib/avola"
+move_dir "${R}/etc/gladsheim" "${R}/etc/avola"
+move_file "${R}/etc/modprobe.d/gladsheim-gpu-memory.conf" "${R}/etc/modprobe.d/avola-gpu-memory.conf"
+move_file "${R}/etc/sddm.conf.d/90-gladsheim-theme-login.conf" "${R}/etc/sddm.conf.d/90-avola-theme-login.conf"
+
+# Paths that name the old folders (a theme's login screen, its boot menu)
+for f in "${R}/etc/avola/system-look.conf" "${R}"/etc/sddm.conf.d/*.conf "${R}/etc/sddm.conf"; do
+    [[ -f ${f} && ! -L ${f} ]] || continue
+    if grep -q '/var/lib/gladsheim/' "${f}"; then
+        sed -i 's#/var/lib/gladsheim/#/var/lib/avola/#g' "${f}"
+        log "${f}: paths now under /var/lib/avola"
+        moved=1
+    fi
+done
+# Comments written by the old command names
+if [[ -f ${R}/etc/modprobe.d/avola-gpu-memory.conf ]]; then
+    sed -i 's/gladsheim-gpu-memory/avola-gpu-memory/g' "${R}/etc/modprobe.d/avola-gpu-memory.conf"
+fi
+
+# SELinux: the moved files keep the labels of the old place – give them the new place's
+# (/var/lib/avola/sddm-themes must be readable by the login screen, like /usr/share/sddm/themes)
+if (( moved )) && [[ -z ${R} ]] && command -v restorecon >/dev/null; then
+    restorecon -R /var/lib/avola /etc/avola /etc/sddm.conf.d /etc/modprobe.d 2>/dev/null || true
+fi
+
+(( moved )) && log "done" || log "nothing to move"

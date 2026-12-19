@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <!-- Placeholder (Markus 2026-12-15): stands in for the Gladsheim logo while the
+  <!-- Placeholder (Markus 2026-12-15): stands in for the logo while the
        image is clean KDE; the real logo stays in the themes repo for later. -->
   <path d="M64 64 L192 192 M192 64 L64 192" fill="none" stroke="currentColor"
         stroke-width="22" stroke-linecap="round"/>

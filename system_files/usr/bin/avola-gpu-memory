@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# gladsheim-gpu-memory: how much system RAM an integrated AMD GPU may use.
+# avola-gpu-memory: how much system RAM an integrated AMD GPU may use.
 #
 # An integrated GPU has only a small reservation from the BIOS; everything else
 # is system RAM it borrows while it needs it (GTT). The kernel caps that at half
@@ -14,28 +14,28 @@
 #   detect        exit 0 on a machine the automatic value is meant for
 #
 # Same rule and commands as Starhaven's starhaven-gpu-memory. The difference:
-# Gladsheim's initramfs carries the GPU driver (Plymouth splash), and with it
+# This image's initramfs carries the GPU driver (Plymouth splash), and with it
 # ttm, so a file in /etc/modprobe.d would come too late. The build records how
-# the value must be applied (/usr/share/gladsheim/gpu-memory-method):
+# the value must be applied (/usr/share/avola/gpu-memory-method):
 #   karg      a local kernel argument ttm.pages_limit=… (rpm-ostree kargs; it
 #             stays across image updates and is removed again by `reset`)
 #   modprobe  options ttm pages_limit=… in /etc/modprobe.d (if ttm is not in
 #             the initramfs)
-# The value itself is recorded in /etc/gladsheim/gpu-memory.conf.
+# The value itself is recorded in /etc/avola/gpu-memory.conf.
 set -euo pipefail
 
-CONF=${GLADSHEIM_GPU_MEMORY_CONF:-/etc/gladsheim/gpu-memory.conf}
-STAMP=${GLADSHEIM_GPU_MEMORY_STAMP:-/var/lib/gladsheim/gpu-memory-auto.done}
-SYS=${GLADSHEIM_GPU_MEMORY_SYSFS:-/sys}        # tests point this at a fake tree
-METHOD=${GLADSHEIM_GPU_MEMORY_METHOD:-$(cat /usr/share/gladsheim/gpu-memory-method 2>/dev/null || echo karg)}
-MODPROBE=${GLADSHEIM_GPU_MEMORY_MODPROBE:-/etc/modprobe.d/gladsheim-gpu-memory.conf}
-KARGS=${GLADSHEIM_GPU_MEMORY_KARGS:-rpm-ostree kargs}   # tests use a stand-in
-CMDLINE=${GLADSHEIM_GPU_MEMORY_CMDLINE:-/proc/cmdline}
+CONF=${AVOLA_GPU_MEMORY_CONF:-/etc/avola/gpu-memory.conf}
+STAMP=${AVOLA_GPU_MEMORY_STAMP:-/var/lib/avola/gpu-memory-auto.done}
+SYS=${AVOLA_GPU_MEMORY_SYSFS:-/sys}        # tests point this at a fake tree
+METHOD=${AVOLA_GPU_MEMORY_METHOD:-$(cat /usr/share/avola/gpu-memory-method 2>/dev/null || echo karg)}
+MODPROBE=${AVOLA_GPU_MEMORY_MODPROBE:-/etc/modprobe.d/avola-gpu-memory.conf}
+KARGS=${AVOLA_GPU_MEMORY_KARGS:-rpm-ostree kargs}   # tests use a stand-in
+CMDLINE=${AVOLA_GPU_MEMORY_CMDLINE:-/proc/cmdline}
 GIB=1048576                                     # KiB in a GiB
 
 memtotal_kib() {
-    if [[ -n ${GLADSHEIM_GPU_MEMORY_MEMTOTAL_KIB:-} ]]; then
-        echo "${GLADSHEIM_GPU_MEMORY_MEMTOTAL_KIB}"
+    if [[ -n ${AVOLA_GPU_MEMORY_MEMTOTAL_KIB:-} ]]; then
+        echo "${AVOLA_GPU_MEMORY_MEMTOTAL_KIB}"
     else
         awk '/^MemTotal:/ { print $2 }' /proc/meminfo
     fi
@@ -144,7 +144,7 @@ apply() {
             else
                 install -d "$(dirname "${MODPROBE}")"
                 {
-                    echo "# Written by gladsheim-gpu-memory. Undo: gladsheim-gpu-memory reset"
+                    echo "# Written by avola-gpu-memory. Undo: avola-gpu-memory reset"
                     echo "options ttm pages_limit=${pages}"
                 } > "${MODPROBE}"
             fi
@@ -157,8 +157,8 @@ write_conf() { # write_conf <KiB>
     local kib=$1 pages=$(( $1 / 4 ))
     install -d "$(dirname "${CONF}")"
     {
-        echo "# Written by gladsheim-gpu-memory: the integrated GPU may use up to $(gib "${kib}") GiB"
-        echo "# of system RAM (ttm pages_limit, in 4 KiB pages). Undo: gladsheim-gpu-memory reset"
+        echo "# Written by avola-gpu-memory: the integrated GPU may use up to $(gib "${kib}") GiB"
+        echo "# of system RAM (ttm pages_limit, in 4 KiB pages). Undo: avola-gpu-memory reset"
         echo "pages_limit=${pages}"
     } > "${CONF}"
     apply "${pages}"
@@ -240,7 +240,7 @@ cmd_auto() {
         fi
     elif ! eligible; then
         why_not
-        echo "Not changing anything. For a value of your own: gladsheim-gpu-memory set <GiB>"
+        echo "Not changing anything. For a value of your own: avola-gpu-memory set <GiB>"
         return 1
     fi
 
@@ -255,7 +255,7 @@ cmd_auto() {
 cmd_set() {
     local value=${1:-} total kib
     if [[ ! ${value} =~ ^[1-9][0-9]*$ ]]; then
-        echo "usage: gladsheim-gpu-memory set <GiB>   (a whole number)" >&2
+        echo "usage: avola-gpu-memory set <GiB>   (a whole number)" >&2
         exit 2
     fi
     total=$(memtotal_kib)
@@ -287,5 +287,5 @@ case ${1:-status} in
     reset) cmd_reset ;;
     detect) if eligible; then exit 0; else exit 1; fi ;;
     -h|--help|help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//' ;;
-    *) echo "usage: gladsheim-gpu-memory [status|auto|set <GiB>|reset|detect]" >&2; exit 2 ;;
+    *) echo "usage: avola-gpu-memory [status|auto|set <GiB>|reset|detect]" >&2; exit 2 ;;
 esac

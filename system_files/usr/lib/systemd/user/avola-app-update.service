@@ -1,0 +1,8 @@
+[Unit]
+Description=Avola OS: update apps installed with avola-app (Claude Desktop, VS Code) and Homebrew
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/avola-app update all
+Nice=10

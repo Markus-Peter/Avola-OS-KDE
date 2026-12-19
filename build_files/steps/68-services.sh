@@ -20,11 +20,11 @@ if rpm -q libvirt-daemon >/dev/null 2>&1 || rpm -q libvirt >/dev/null 2>&1; then
     done
     [[ $(systemctl is-enabled virtqemud.socket) == enabled ]]
     getent group libvirt
-    chmod +x /usr/libexec/gladsheim-groups
-    systemctl enable gladsheim-groups.service
+    chmod +x /usr/libexec/avola-groups
+    systemctl enable avola-groups.service
 
     # tmpfiles.d for the folders libvirt/QEMU/swtpm put under /var
-    out=/usr/lib/tmpfiles.d/gladsheim-dx-var.conf
+    out=/usr/lib/tmpfiles.d/avola-dx-var.conf
     : > "${out}"
     for top in /var/lib/libvirt /var/cache/libvirt /var/log/libvirt /var/lib/swtpm-localca /var/log/swtpm; do
         [[ -d ${top} ]] || continue
@@ -33,5 +33,5 @@ if rpm -q libvirt-daemon >/dev/null 2>&1 || rpm -q libvirt >/dev/null 2>&1; then
     echo "tmpfiles for /var:"; cat "${out}"
     systemd-tmpfiles --dry-run --create "${out}" 2>&1 | tail -5 || true
 else
-    systemctl disable gladsheim-groups.service 2>/dev/null || true
+    systemctl disable avola-groups.service 2>/dev/null || true
 fi

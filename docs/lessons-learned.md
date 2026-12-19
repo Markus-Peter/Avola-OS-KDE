@@ -588,3 +588,26 @@ order file `/usr/share/gladsheim/image-wallpapers` (copied as is, every id check
   style taken from the font's Bold/Italic flags. `-n "Adwaita Sans Regular 30"` gave
   "Adwaita Sans Regular 30 Regular 30". Use `-n "Adwaita Sans"`; for the Bold, the fontTools
   instance sets OS/2 fsSelection bit 5 + head.macStyle bit 0 so GRUB calls it "Bold".
+
+## "Change everything to Avola" (2026-12-19)
+
+Gladsheim is no longer a name anywhere: commands/units `avola-*`, `/usr/share/avola`,
+`/var/lib/avola`, `/etc/avola`, `/boot/grub2/avola`, os-release `VARIANT_ID=kde`
+("Avola OS KDE 26.12.19 alpha"), key `avola.pub`, allowed_signers `themes@avola` with the
+namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines that exist:
+- **Units:** renamed outright. The image's old enable links in /etc vanish with the /etc merge
+  (unchanged files follow the new image); user units enabled in a home are renamed by the shell's
+  one-time migration.
+- **Commands:** `gladsheim-*` stand-ins log (`logger -t avola-old-name`) and exec the new one.
+- **Machine folders:** `avola-migrate.service` (DefaultDependencies=no, before sysinit, grub-sync,
+  flathub, gpu-memory and the login screen) moves /var/lib/gladsheim and /etc/gladsheim, renames
+  the gpu-memory modprobe file and the downloaded-login SDDM conf, rewrites ThemeDir/boot-theme
+  paths, runs restorecon (the SELinux rule for the login themes is now on /var/lib/avola) and
+  leaves the old folders as links. Existing files under the new name win (`cp --update=none` –
+  not `-n`, whose exit status changed between coreutils versions). 60-system.sh tests it against
+  a scratch root (`AVOLA_MIGRATE_ROOT`).
+- **Boot menu:** grub-sync writes /boot/grub2/avola, takes over a custom.cfg with the Gladsheim or
+  Valhalla mark and removes their folders; it reads the old settings folders if the new ones
+  aren't there yet.
+- **Menu entries:** `avola-<app>.desktop` (the shell's dock already looks for
+  avola-claude-desktop.desktop); hidden `gladsheim-<app>.desktop` copies keep old dock pins working.

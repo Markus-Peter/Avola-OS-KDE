@@ -6,4 +6,4 @@ edition: mini
 hardware: [all]
 ---
 To manage these very lists. Installed from Flathub at first boot by
-`gladsheim-flathub`.
+`avola-flathub`.

@@ -1,0 +1,22 @@
+# The Avola rename (2026-12-19), machine side: moves /var/lib/gladsheim and /etc/gladsheim (and two
+# config files) to the Avola names, once, before anything reads them. Remove once every machine has
+# run it.
+[Unit]
+Description=Avola OS: move settings from the old Gladsheim folders to the Avola ones
+Documentation=file:///usr/libexec/avola-migrate
+DefaultDependencies=no
+RequiresMountsFor=/var/lib /etc
+After=local-fs.target systemd-tmpfiles-setup.service
+Before=sysinit.target avola-grub-sync.service avola-flathub.service avola-gpu-memory.service display-manager.service sddm.service systemd-user-sessions.service
+Conflicts=shutdown.target
+ConditionPathExists=|/var/lib/gladsheim
+ConditionPathExists=|/etc/gladsheim
+ConditionPathExists=|/etc/modprobe.d/gladsheim-gpu-memory.conf
+ConditionPathExists=|/etc/sddm.conf.d/90-gladsheim-theme-login.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/avola-migrate
+
+[Install]
+WantedBy=sysinit.target

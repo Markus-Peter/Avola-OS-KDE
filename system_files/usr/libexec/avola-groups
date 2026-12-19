@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# gladsheim-groups – at boot: puts the admin users (group wheel) into the groups
+# avola-groups – at boot: puts the admin users (group wheel) into the groups
 # that dx apps need (libvirt: virt-manager without a password prompt).
 # On an image system /etc/group is the machine's own copy: a group that a newer
 # image brings may exist only in the image's /usr/lib/group, and usermod can't

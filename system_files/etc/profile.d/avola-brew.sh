@@ -1,4 +1,4 @@
-# Homebrew (gladsheim-brew): its tools come AFTER the system's on the PATH,
+# Homebrew (avola-brew): its tools come AFTER the system's on the PATH,
 # so a brew-installed python, curl … never replaces the image's own.
 if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
     export HOMEBREW_PREFIX=/home/linuxbrew/.linuxbrew

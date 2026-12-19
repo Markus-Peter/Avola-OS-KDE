@@ -5,7 +5,7 @@ fedora: 45             # current stable Fedora; 46 comes around April 2027 – c
 edition: mini          # mini → standard → dx (each includes the one before)
 hardware: tuxedo       # amd | nvidia | rog | tuxedo
 ---
-# Avola OS Gladsheim – TUXEDO mini
+# Avola OS KDE – TUXEDO mini
 
 The first spin: Fedora Kinoite (KDE Plasma) with the TUXEDO drivers and the
 TUXEDO Control Center, plus only the apps marked `edition: mini` in `apps/`.

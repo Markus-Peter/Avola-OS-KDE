@@ -1,26 +1,26 @@
 #!/usr/bin/bash
 # Boot look: the Avola OS boot menu (themes repo dist/avola/grub, fonts made here,
-# written to /boot by gladsheim-grub-sync; the classic menu with a placeholder "X" stays
+# written to /boot by avola-grub-sync; the classic menu with a placeholder "X" stays
 # as fallback) and the Avola OS boot splash (Plymouth script theme).
 # Clean KDE for now (Markus 2026-12-15): the Runes boot menus and splash and the
 # Yggdrasil logo are out of the image; they stay in the themes repo. Taken over
 # from Valhalla-COSMIC's 65-boot.sh; lessons in docs/lessons-learned.md §6.
 # Runs after 40-look.sh (logo from the themes repo) and 60-system.sh (which
-# has copied system_files: GRUB theme template, gladsheim-grub-sync).
+# has copied system_files: GRUB theme template, avola-grub-sync).
 set -euxo pipefail
 
-LOGO=/usr/share/gladsheim/branding/placeholder-x.svg
+LOGO=/usr/share/avola/branding/placeholder-x.svg
 test -f "${LOGO}"
 
 # --- GRUB: fonts big enough for a 2880x1800 laptop screen --------------------
 # GRUB's own font is 16 px. grub2-mkfont turns the image's fonts into GRUB's
-# format; gladsheim-grub-sync copies them to /boot at boot.
-# ImageMagick stays in the image: gladsheim-grub-sync draws the logo at boot.
+# format; avola-grub-sync copies them to /boot at boot.
+# ImageMagick stays in the image: avola-grub-sync draws the logo at boot.
 dnf5 -y install --setopt=install_weak_deps=False grub2-tools-extra ImageMagick file python3 \
     adwaita-sans-fonts jetbrains-mono-fonts plymouth-plugin-two-step plymouth-theme-spinner
 test -f /usr/share/fonts/adwaita-sans-fonts/AdwaitaSans-Regular.ttf
 test -f /usr/share/fonts/jetbrains-mono-fonts/JetBrainsMono-Regular.otf
-G=/usr/share/gladsheim/grub
+G=/usr/share/avola/grub
 install -d "${G}/fonts"
 grub2-mkfont -s 36 -o "${G}/fonts/menu.pf2" /usr/share/fonts/adwaita-sans-fonts/AdwaitaSans-Regular.ttf
 grub2-mkfont -s 26 -o "${G}/fonts/small.pf2" /usr/share/fonts/jetbrains-mono-fonts/JetBrainsMono-Regular.otf
@@ -82,63 +82,72 @@ while read -r f; do
         || { echo "::error::the Avola boot menu needs font ${f}, which the image doesn't make"; exit 1; }
 done < /tmp/avola-fonts.txt
 rm -f /tmp/avola-fonts.txt
-chmod 0755 /usr/libexec/gladsheim-grub-sync
-systemctl enable gladsheim-grub-sync.service
+chmod 0755 /usr/libexec/avola-grub-sync
+systemctl enable avola-grub-sync.service
 
 # A trial run of the renderer against a scratch /boot proves the theme renders
-# (the classic Gladsheim menu – no Runes boot menus in the image for now)
+# (the classic menu – no Runes boot menus in the image for now)
 T=$(mktemp -d)
 mkdir -p "${T}/grub2"
 # 1) the Avola OS boot menu – what every machine gets
 sed -e "s#^BOOT=/boot/grub2#BOOT=${T}/grub2#" -e "s#^RUNES=.*#RUNES=${T}/no-runes#" \
-    /usr/libexec/gladsheim-grub-sync > "${T}/sync"
+    /usr/libexec/avola-grub-sync > "${T}/sync"
 bash "${T}/sync"
 grep -q '^# Boot menu: Avola OS' "${T}/grub2/custom.cfg"
-for f in custom.cfg gladsheim/theme.txt gladsheim/theme-sb.txt gladsheim/logo.jpg gladsheim/terminal_box_c.jpg \
-         gladsheim/avola-regular-30.pf2 gladsheim/avola-bold-30.pf2 gladsheim/avola-regular-20.pf2; do
+for f in custom.cfg avola/theme.txt avola/theme-sb.txt avola/logo.jpg avola/terminal_box_c.jpg \
+         avola/avola-regular-30.pf2 avola/avola-bold-30.pf2 avola/avola-regular-20.pf2; do
     test -s "${T}/grub2/${f}"
 done
 for f in logo terminal_box_c; do
-    file "${T}/grub2/gladsheim/${f}.jpg" > "${T}/file.txt"
+    file "${T}/grub2/avola/${f}.jpg" > "${T}/file.txt"
     grep -F 'baseline' "${T}/file.txt"
 done
-grep -q 'loadfont $gladsheim/avola-bold-30.pf2' "${T}/grub2/custom.cfg"
-grep -q '^terminal-box: "terminal_box_\*.jpg"$' "${T}/grub2/gladsheim/theme.txt"
-if grep -nE 'font *[=:]' "${T}/grub2/gladsheim/theme-sb.txt"; then
+grep -q 'loadfont $avola/avola-bold-30.pf2' "${T}/grub2/custom.cfg"
+grep -q '^terminal-box: "terminal_box_\*.jpg"$' "${T}/grub2/avola/theme.txt"
+if grep -nE 'font *[=:]' "${T}/grub2/avola/theme-sb.txt"; then
     echo "::error::the Secure Boot theme names fonts – signed GRUB only has its built-in one"; exit 1
 fi
 grub2-script-check "${T}/grub2/custom.cfg"
 rm -rf "${T}/grub2"/*
-# 2) the classic Gladsheim menu (fallback without the Avola files)
+# 2) the classic menu (fallback without the Avola files)
 sed -i -e "s#^AVOLA=.*#AVOLA=${T}/no-avola#" "${T}/sync"
 bash "${T}/sync"
-for f in custom.cfg gladsheim/theme.txt gladsheim/theme-sb.txt gladsheim/logo.jpg gladsheim/select_c.jpg gladsheim/terminal_box_c.jpg gladsheim/menu.pf2 gladsheim/small.pf2; do
+for f in custom.cfg avola/theme.txt avola/theme-sb.txt avola/logo.jpg avola/select_c.jpg avola/terminal_box_c.jpg avola/menu.pf2 avola/small.pf2; do
     test -s "${T}/grub2/${f}"
 done
 # Fedora's signed GRUB reads baseline JPEG only (no PNG, no progressive JPEG)
 for f in logo select_c terminal_box_c; do
-    file "${T}/grub2/gladsheim/${f}.jpg" > "${T}/file.txt"
+    file "${T}/grub2/avola/${f}.jpg" > "${T}/file.txt"
     grep -F 'JPEG image data' "${T}/file.txt"
     grep -F 'baseline' "${T}/file.txt"
 done
-if grep -n '\.png' "${T}/grub2/gladsheim/theme.txt"; then
+if grep -n '\.png' "${T}/grub2/avola/theme.txt"; then
     echo "::error::theme.txt uses a PNG – Fedora's signed GRUB can't read it and drops the theme"; exit 1
 fi
 grep -q '^set timeout=5$' "${T}/grub2/custom.cfg"
-if grep -n '@[A-Z]*@' "${T}/grub2/gladsheim/theme.txt"; then
+if grep -n '@[A-Z]*@' "${T}/grub2/avola/theme.txt"; then
     echo "::error::theme.txt has unfilled placeholders (above)"; exit 1
 fi
-grep -q '^terminal-box: "terminal_box_\*.jpg"$' "${T}/grub2/gladsheim/theme-sb.txt"   # no black box after Enter
+grep -q '^terminal-box: "terminal_box_\*.jpg"$' "${T}/grub2/avola/theme-sb.txt"   # no black box after Enter
 grub2-script-check "${T}/grub2/custom.cfg"
-# Taking over from a Valhalla system: its custom.cfg and theme folder are replaced
-mkdir -p "${T}/grub2/valhalla"
-echo "# Valhalla: written by valhalla-grub-sync at every boot" > "${T}/grub2/custom.cfg"
+grep -q '^# Avola OS: written by avola-grub-sync' "${T}/grub2/custom.cfg"
+# Taking over from earlier names (Gladsheim, Valhalla): their custom.cfg and theme folder are replaced
+for prev in "gladsheim:# Gladsheim: written by gladsheim-grub-sync" "valhalla:# Valhalla: written by valhalla-grub-sync"; do
+    mkdir -p "${T}/grub2/${prev%%:*}"
+    echo "${prev#*:} at every boot" > "${T}/grub2/custom.cfg"
+    bash "${T}/sync"
+    grep -q '^# Avola OS: written by avola-grub-sync' "${T}/grub2/custom.cfg"
+    test ! -e "${T}/grub2/${prev%%:*}"
+done
+# A custom.cfg that isn't ours is left alone
+echo "# someone else's" > "${T}/grub2/custom.cfg"
 bash "${T}/sync"
-grep -q '^# Gladsheim: written by gladsheim-grub-sync' "${T}/grub2/custom.cfg"
-test ! -e "${T}/grub2/valhalla"
-# A downloaded theme's boot menu (gladsheim-theme-system writes boot-theme= after the
+grep -qx "# someone else's" "${T}/grub2/custom.cfg"
+rm -f "${T}/grub2/custom.cfg"
+bash "${T}/sync"
+# A downloaded theme's boot menu (avola-theme-system writes boot-theme= after the
 # admin password): grub-sync must use it, fonts included, and write a valid custom.cfg
-D=/var/lib/gladsheim/themes/buildtest/grub/buildtest-grub-x
+D=/var/lib/avola/themes/buildtest/grub/buildtest-grub-x
 mkdir -p "${D}"
 printf 'title-text: ""\ndesktop-color: "#101216"\n+ boot_menu {\n  item_font = "Adwaita Sans Regular 36"\n}\n' > "${D}/theme.txt"
 magick -size 8x8 "xc:#101216" -interlace none "JPEG:${D}/terminal_box_c.jpg"
@@ -146,18 +155,18 @@ printf 'boot-theme=%s\n' "${D}" > "${T}/look.conf"
 sed -i -e "s#^CONF=.*#CONF=${T}/look.conf#" "${T}/sync"
 bash "${T}/sync"
 grep -q 'buildtest-grub-x (downloaded theme)' "${T}/grub2/custom.cfg"
-grep -q 'item_font = "Adwaita Sans Regular 36"' "${T}/grub2/gladsheim/theme.txt"
-test -s "${T}/grub2/gladsheim/menu.pf2"
+grep -q 'item_font = "Adwaita Sans Regular 36"' "${T}/grub2/avola/theme.txt"
+test -s "${T}/grub2/avola/menu.pf2"
 grep -Eq 'background_color "#[0-9a-f]{6}"' "${T}/grub2/custom.cfg"
 grub2-script-check "${T}/grub2/custom.cfg"
-# a boot-theme outside /var/lib/gladsheim/themes is ignored (classic menu again)
+# a boot-theme outside /var/lib/avola/themes is ignored (classic menu again)
 printf 'boot-theme=/tmp/evil\n' > "${T}/look.conf"
 bash "${T}/sync"
 if grep -q 'downloaded theme' "${T}/grub2/custom.cfg"; then
-    echo "::error::grub-sync took a boot-theme from outside /var/lib/gladsheim/themes"; exit 1
+    echo "::error::grub-sync took a boot-theme from outside /var/lib/avola/themes"; exit 1
 fi
-rm -rf /var/lib/gladsheim/themes/buildtest
-rmdir --ignore-fail-on-non-empty /var/lib/gladsheim/themes /var/lib/gladsheim 2>/dev/null || true
+rm -rf /var/lib/avola/themes/buildtest
+rmdir --ignore-fail-on-non-empty /var/lib/avola/themes /var/lib/avola 2>/dev/null || true
 rm -rf "${T}"
 
 # --- Boot splash: Avola OS (themes repo dist/avola/plymouth, placed by 40-look.sh) --------
@@ -195,19 +204,40 @@ dnf5 clean all
 rm -rf /var/log/dnf5* /var/lib/dnf /tmp/* || true
 
 # --- Theme downloads: the image's key (system_files, copied by 60-system.sh) -----------
-test -s /usr/share/gladsheim/keys/allowed_signers
-# Theme downloads are checked with ssh-keygen -Y against the image's key (themes@gladsheim);
-# the key line must parse, and a signature made with a throw-away key must be refused
+test -s /usr/share/avola/keys/allowed_signers
+# Theme downloads are checked with ssh-keygen -Y against the image's key: identity themes@avola,
+# namespace avola-theme – and gladsheim-theme until every theme is re-signed (Avola rename
+# 2026-12-19). The key line must parse, both namespaces must verify a real signature's shape,
+# and a signature made with a throw-away key must be refused.
 command -v ssh-keygen >/dev/null || dnf5 -y install --setopt=install_weak_deps=False openssh-clients
 command -v ssh-keygen
 K=$(mktemp -d)
-sed -n 's/^themes@gladsheim namespaces="gladsheim-theme" //p' /usr/share/gladsheim/keys/allowed_signers > "${K}/key.pub"
+grep -qx 'themes@avola namespaces="avola-theme,gladsheim-theme" ssh-ed25519 [A-Za-z0-9+/=]* themes@avola' \
+    /usr/share/avola/keys/allowed_signers
+awk '{print $3, $4}' /usr/share/avola/keys/allowed_signers > "${K}/key.pub"
 ssh-keygen -l -f "${K}/key.pub"
 ssh-keygen -q -t ed25519 -N '' -f "${K}/other"
 echo test > "${K}/file"
-ssh-keygen -q -Y sign -f "${K}/other" -n gladsheim-theme "${K}/file"
-if ssh-keygen -Y verify -f /usr/share/gladsheim/keys/allowed_signers -I themes@gladsheim \
-        -n gladsheim-theme -s "${K}/file.sig" < "${K}/file"; then
-    echo "::error::a theme signed with another key was accepted"; exit 1
+for ns in avola-theme gladsheim-theme; do
+    rm -f "${K}/file.sig"
+    ssh-keygen -q -Y sign -f "${K}/other" -n "${ns}" "${K}/file"
+    if ssh-keygen -Y verify -f /usr/share/avola/keys/allowed_signers -I themes@avola \
+            -n "${ns}" -s "${K}/file.sig" < "${K}/file"; then
+        echo "::error::a theme signed with another key was accepted (${ns})"; exit 1
+    fi
+done
+# the namespaces really are allowed: the same file signed by an allowed_signers made for the
+# throw-away key with the image's line layout verifies for both, and a third one does not
+sed "s#ssh-ed25519 [A-Za-z0-9+/=]*#$(awk '{print $1, $2}' "${K}/other.pub")#" \
+    /usr/share/avola/keys/allowed_signers > "${K}/signers"
+for ns in avola-theme gladsheim-theme; do
+    rm -f "${K}/file.sig"
+    ssh-keygen -q -Y sign -f "${K}/other" -n "${ns}" "${K}/file"
+    ssh-keygen -Y verify -f "${K}/signers" -I themes@avola -n "${ns}" -s "${K}/file.sig" < "${K}/file"
+done
+rm -f "${K}/file.sig"
+ssh-keygen -q -Y sign -f "${K}/other" -n other-namespace "${K}/file"
+if ssh-keygen -Y verify -f "${K}/signers" -I themes@avola -n other-namespace -s "${K}/file.sig" < "${K}/file"; then
+    echo "::error::allowed_signers accepts any namespace"; exit 1
 fi
 rm -rf "${K}"

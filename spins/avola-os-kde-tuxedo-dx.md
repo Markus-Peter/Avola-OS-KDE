@@ -5,7 +5,7 @@ fedora: 45             # current stable Fedora; 46 comes around April 2027 – c
 edition: dx            # mini → standard → dx (each includes the one before)
 hardware: tuxedo       # amd | nvidia | rog | tuxedo
 ---
-# Avola OS Gladsheim – TUXEDO DX
+# Avola OS KDE – TUXEDO DX
 
 Everything of the mini spin plus the dx apps: Steam with GameMode, MangoHud
 and Gamescope, virtual machines (virt-manager, libvirt, QEMU), developer

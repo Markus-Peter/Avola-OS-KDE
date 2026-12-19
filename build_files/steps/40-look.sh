@@ -50,7 +50,7 @@ PY
 # --- Avola OS start-up look (themes repo dist/avola/, Markus 2026-12-19) ----------------
 # Logo, app icon, boot menu, boot splash, login and the four Avola wallpapers. Placed here;
 # 55-login.sh activates the login, 65-boot.sh the boot menu fonts and the splash,
-# gladsheim-grub-sync writes the boot menu to /boot.
+# avola-grub-sync writes the boot menu to /boot.
 A=/tmp/themes/dist/avola
 test -f "${A}/README.md"
 install -d /usr/share/avola/logo

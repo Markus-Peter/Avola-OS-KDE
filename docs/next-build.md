@@ -66,13 +66,18 @@ days in Markus' home.
 
 Later, not for the next build:
 - A clean-up rule for old builds in the registry that only ever were `dev`.
-- Optional: channel line in the Gladsheim Center card, and a "GPU memory for
+- Optional: channel line in the Avola Center card, and a "GPU memory for
   AI" entry (card or System Settings).
 - Drop the `avola-os-kde-tuxedo-mini` spin (until 2026-12-18 `gladsheim-tuxedo-mini`) once dx is mature and tested
   (Markus, 2026-12-12).
 - After every machine runs `avola-os-kde-*`: delete the old `gladsheim-tuxedo-*`
   packages on ghcr.io and the old-name signature rules in 60-system.sh.
 
-Prepared 2026-12-19 (build chat, local, not pushed): the Avola OS start-up look (themes `b0c444c`)
-and the shell with the Avola menu (`8a0ab66`) – see lessons-learned "Avola OS start-up look".
-Waits for Markus's OK; it is a build of its own, not one that rides along.
+Avola rename transition (2026-12-19) – remove once every machine has booted an image with it
+and `journalctl -t avola-old-name` stays empty (Markus checks Sun 20 Dec and later):
+- the `gladsheim-*` stand-ins (60-system.sh, image commands; the shell has its own),
+- `avola-migrate` + its unit and the links /var/lib/gladsheim, /etc/gladsheim it leaves,
+- `/etc/pki/containers/gladsheim.pub`, the hidden `gladsheim-<app>.desktop` entries
+  (avola-app write-menu + migrate_entries), the old-folder fallbacks in avola-grub-sync,
+  avola-app and avola-user-setup, the old marks/folders in avola-grub-sync,
+- `gladsheim-theme` in allowed_signers – only after the themes chat has re-signed every theme.

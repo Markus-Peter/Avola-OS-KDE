@@ -1,8 +1,0 @@
-[Unit]
-Description=Gladsheim: update apps installed with gladsheim-app (Claude Desktop, VS Code) and Homebrew
-After=network-online.target
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/gladsheim-app update all
-Nice=10

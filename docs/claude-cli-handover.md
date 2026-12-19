@@ -1,7 +1,9 @@
 # ⚠ New names (2026-12-18): Avola OS
 
 Markus renamed the project. **Avola OS** ("A Vault Of Lovely Apps") is the distro
-family; **Gladsheim** stays the name of this KDE edition.
+family; this KDE edition is **Avola OS KDE** (since 2026-12-19 Gladsheim is no longer used
+as a name – commands `avola-*`, old `gladsheim-*` names still work and log to
+`journalctl -t avola-old-name`).
 
 | Old | New |
 |---|---|
@@ -20,8 +22,8 @@ git -C ~/Projects/Gladsheim-KDE-shell remote set-url origin https://github.com/M
 git -C ~/themes remote set-url origin https://github.com/Markus-Peter/Avola-OS-Themes.git   # if cloned
 ```
 
-(Adjust the paths to where the clones are.) The `gladsheim-*` commands, Gladsheim
-Center/Settings and `/usr/share/gladsheim` keep their names. The build freeze ends
+(Adjust the paths to where the clones are.) Since 2026-12-19 the commands are `avola-*` (the
+`gladsheim-*` names still work), the folders `/usr/share/avola`, `/var/lib/avola`, `/etc/avola`. The build freeze ends
 when Markus says "rename done" – until then no pushes or new branches.
 
 ---

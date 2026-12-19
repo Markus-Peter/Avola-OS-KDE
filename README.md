@@ -1,8 +1,8 @@
-# Avola OS – KDE (Gladsheim)
+# Avola OS KDE
 
 **Avola OS** – *A Vault Of Lovely Apps* – is a family of image-based Linux systems.
-This repo builds **Gladsheim**, the KDE edition: **Fedora Atomic (Kinoite) with KDE
-Plasma**, as signed bootc images on ghcr.io, one repo for all spins. (Until
+This repo builds **Avola OS KDE** (called Gladsheim until 2026-12-19): **Fedora Atomic
+(Kinoite) with KDE Plasma**, as signed bootc images on ghcr.io, one repo for all spins. (Until
 2026-12-18 the repo was `Markus-Peter/Gladsheim`; GitHub forwards the old address.)
 
 | Spin | Image | Status |
@@ -13,7 +13,7 @@ Plasma**, as signed bootc images on ghcr.io, one repo for all spins. (Until
 Until 2026-12-18 the images were `gladsheim-tuxedo-dx` / `-mini` (no new builds there).
 Channels per image: `dev` (every build) → `testing` → `stable` (promote.yml).
 Version tags stay `45.YYYYMMDD` (Fedora major + build date); people read
-"Avola OS Gladsheim 26.12.18 alpha" in the boot menu and About.
+"Avola OS KDE 26.12.19 alpha" in the boot menu and About.
 Planned: hardware spins `amd`, `nvidia`, `rog`; `standard` edition skipped for now.
 
 Related repos: [`Avola-OS-KDE-Shell`](https://github.com/Markus-Peter/Avola-OS-KDE-Shell)
@@ -47,12 +47,12 @@ systemctl reboot
 
 Back to the previous system: choose it in the boot menu, or
 `sudo bootc rollback && systemctl reboot`. Once on Avola OS, change channel
-with `gladsheim-channel testing|stable|dev` or the Bootc Image Switcher. Every
+with `avola-channel testing|stable|dev` or the Bootc Image Switcher. Every
 image only accepts our images signed with its key (a rule per spin in
 `/etc/containers/policy.json`), on every switch and update. Coming from another
 image (which doesn't know the key yet), run once after the first boot:
 `sudo bootc switch --enforce-container-sigpolicy ghcr.io/markus-peter/avola-os-kde-tuxedo-dx:dev`
-(or `gladsheim-channel dev`) – then bootc records the image as signed.
+(or `avola-channel dev`) – then bootc records the image as signed.
 
 **From a `gladsheim-tuxedo-*` image** (before the rename): images from
 45.20261218.1 on already trust the new names, so the switch above is
@@ -60,7 +60,7 @@ signature-checked – run it with `--enforce-container-sigpolicy`.
 
 ## Credits
 
-Avola OS Gladsheim is built on the work of many people. It is **based on Fedora
+Avola OS KDE is built on the work of many people. It is **based on Fedora
 Atomic KDE (Fedora Kinoite)** and adds a selection of apps, a few own tools and a
 look – everything else is theirs. Thank you:
 
@@ -112,5 +112,5 @@ All trademarks belong to their owners. If we missed someone, please open an issu
 See `CLAUDE.md` for the layout and the working rules, and
 `docs/lessons-learned.md` for what the earlier Valhalla builds taught.
 
-Gladsheim is based on Fedora Linux and is not produced or endorsed by the
+Avola OS is based on Fedora Linux and is not produced or endorsed by the
 Fedora Project.

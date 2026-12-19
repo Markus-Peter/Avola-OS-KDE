@@ -1,11 +1,11 @@
 #!/usr/bin/bash
-# gladsheim-channel – which release channel this machine follows.
+# avola-channel – which release channel this machine follows.
 #
-#   gladsheim-channel            same as status
-#   gladsheim-channel status     the image and channel the system booted from
-#   gladsheim-channel dev        every green build (daily) – for testing in VMs
-#   gladsheim-channel testing    builds Markus picked as candidates
-#   gladsheim-channel stable     builds that ran about a week on real hardware
+#   avola-channel            same as status
+#   avola-channel status     the image and channel the system booted from
+#   avola-channel dev        every green build (daily) – for testing in VMs
+#   avola-channel testing    builds Markus picked as candidates
+#   avola-channel stable     builds that ran about a week on real hardware
 #
 # Switching downloads the newest image of that channel and boots it at the next
 # restart; the current image stays as the second boot entry (and
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 # shellcheck source=/dev/null
-source /usr/share/gladsheim/spin.env          # SPIN=avola-os-kde-tuxedo-dx …
+source /usr/share/avola/spin.env          # SPIN=avola-os-kde-tuxedo-dx …
 REGISTRY=ghcr.io/markus-peter
 
 # The booted and the staged image reference. rpm-ostree answers normal users (over D-Bus);
@@ -46,7 +46,7 @@ print(ref("booted") + "\t" + ref("staged"))
 status() {
     local ref tag staged both
     if ! both=$(refs); then
-        echo "gladsheim-channel: can't read the image state (rpm-ostree and bootc didn't answer)" >&2
+        echo "avola-channel: can't read the image state (rpm-ostree and bootc didn't answer)" >&2
         grep -E '^(VERSION|IMAGE_VERSION)=' /usr/lib/os-release >&2 || true
         return 1
     fi
@@ -79,5 +79,5 @@ case ${1:-status} in
     status) status ;;
     dev|testing|stable) switch "$1" ;;
     -h|--help|help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
-    *) echo "usage: gladsheim-channel [status|dev|testing|stable]" >&2; exit 2 ;;
+    *) echo "usage: avola-channel [status|dev|testing|stable]" >&2; exit 2 ;;
 esac

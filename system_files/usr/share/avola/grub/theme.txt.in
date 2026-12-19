@@ -1,5 +1,5 @@
-# Gladsheim GRUB theme. gladsheim-grub-sync fills in the colours and copies the
-# result to /boot/grub2/gladsheim/theme.txt.
+# Classic Avola OS GRUB theme (fallback without the Avola menu files). avola-grub-sync fills in the colours and copies the
+# result to /boot/grub2/avola/theme.txt.
 
 title-text: ""
 desktop-color: "#@BG@"

@@ -5,18 +5,65 @@ set -euxo pipefail
 
 # --- Copy system_files into the image ---------------------------------------
 cp -a "${CTX}/system_files/." /
-chmod +x /usr/libexec/gladsheim-*
+chmod +x /usr/libexec/avola-*
+
+# --- Avola rename (Markus 2026-12-19: "change everything to Avola") ------------------------
+# The machine's folders are /var/lib/avola and /etc/avola now. /var/lib/avola existing is also the
+# shell helpers' switch to the new folders. avola-migrate.service moves what a machine kept under
+# the old names, once, at boot, before anything reads it.
+printf 'd /var/lib/avola 0755 root root -\nd /etc/avola 0755 root root -\n' > /usr/lib/tmpfiles.d/avola.conf
+systemctl enable avola-migrate.service
+# Old command names: small stand-ins that note the call in the journal (tag avola-old-name, the
+# same as the shell's) and run the new command. Remove once `journalctl -t avola-old-name` stays
+# empty on every machine.
+for new in /usr/bin/avola-app /usr/bin/avola-brew /usr/bin/avola-channel /usr/bin/avola-gpu-memory \
+           /usr/libexec/avola-flathub /usr/libexec/avola-groups /usr/libexec/avola-grub-sync \
+           /usr/libexec/avola-user-setup; do
+    test -x "${new}"
+    n=$(basename "${new}"); old=$(dirname "${new}")/gladsheim-${n#avola-}
+    printf '%s\n' '#!/usr/bin/bash' \
+        "# old name of ${new} (Avola rename 2026-12-19) – remove once unused" \
+        "logger -t avola-old-name -- \"${old##*/} called by \$(ps -o comm= -p \$PPID 2>/dev/null)\" 2>/dev/null || true" \
+        "exec ${new} \"\$@\"" > "${old}"
+    chmod 0755 "${old}"
+    bash -n "${old}"
+done
+grep -q 'exec /usr/bin/avola-app "\$@"' /usr/bin/gladsheim-app
+# avola-migrate against a scratch root shaped like a machine from before the rename
+T=$(mktemp -d)
+mkdir -p "${T}"/var/lib/gladsheim/{themes/x/grub/x-grub,sddm-themes/y,grub} "${T}"/etc/{gladsheim,modprobe.d,sddm.conf.d}
+echo done > "${T}/var/lib/gladsheim/flathub.done"
+mkdir -p "${T}/var/lib/avola"; echo new > "${T}/var/lib/avola/gpu-memory-auto.done"   # tmpfiles made it
+echo old > "${T}/var/lib/gladsheim/gpu-memory-auto.done"
+printf 'boot-theme=/var/lib/gladsheim/themes/x/grub/x-grub\n' > "${T}/etc/gladsheim/system-look.conf"
+printf '[Theme]\nThemeDir=/var/lib/gladsheim/sddm-themes\nCurrent=y\n' > "${T}/etc/sddm.conf.d/90-gladsheim-theme-login.conf"
+printf '# Written by gladsheim-gpu-memory\noptions ttm pages_limit=1\n' > "${T}/etc/modprobe.d/gladsheim-gpu-memory.conf"
+AVOLA_MIGRATE_ROOT=${T} /usr/libexec/avola-migrate
+test -f "${T}/var/lib/avola/flathub.done"
+test -d "${T}/var/lib/avola/themes/x/grub/x-grub" && test -d "${T}/var/lib/avola/sddm-themes/y"
+grep -qx new "${T}/var/lib/avola/gpu-memory-auto.done"        # what is already there wins
+[[ $(readlink "${T}/var/lib/gladsheim") == "${T}/var/lib/avola" ]]
+[[ $(readlink "${T}/etc/gladsheim") == "${T}/etc/avola" ]]
+grep -qx 'boot-theme=/var/lib/avola/themes/x/grub/x-grub' "${T}/etc/avola/system-look.conf"
+test ! -e "${T}/etc/sddm.conf.d/90-gladsheim-theme-login.conf"
+grep -qx 'ThemeDir=/var/lib/avola/sddm-themes' "${T}/etc/sddm.conf.d/90-avola-theme-login.conf"
+grep -q '^# Written by avola-gpu-memory' "${T}/etc/modprobe.d/avola-gpu-memory.conf"
+AVOLA_MIGRATE_ROOT=${T} /usr/libexec/avola-migrate | grep -q 'nothing to move'   # second boot
+rm -rf "${T}"
 
 # The spin's lists for the first-boot / first-login helpers
-install -Dm644 "${LISTS}/flatpak.txt"     /usr/share/gladsheim/flatpaks.txt
-install -Dm644 "${LISTS}/first-login.txt" /usr/share/gladsheim/first-login.txt
-install -Dm644 "${LISTS}/spin.env"        /usr/share/gladsheim/spin.env
-install -Dm644 "${LISTS}/menu.txt"        /usr/share/gladsheim/menu.txt
+install -Dm644 "${LISTS}/flatpak.txt"     /usr/share/avola/flatpaks.txt
+install -Dm644 "${LISTS}/first-login.txt" /usr/share/avola/first-login.txt
+install -Dm644 "${LISTS}/spin.env"        /usr/share/avola/spin.env
+install -Dm644 "${LISTS}/menu.txt"        /usr/share/avola/menu.txt
 
 # Apps the image may not include (licences): "click to install" entries in
-# the app menu; gladsheim-app fetches them into the user's home on request.
-chmod +x /usr/bin/gladsheim-app
-/usr/bin/gladsheim-app write-menu /usr/share/applications < "${LISTS}/menu.txt"
+# the app menu; avola-app fetches them into the user's home on request.
+chmod +x /usr/bin/avola-app
+/usr/bin/avola-app write-menu /usr/share/applications < "${LISTS}/menu.txt"
+for f in /usr/share/applications/avola-*.desktop; do
+    grep -q '^Exec=avola-app install ' "${f}"
+done
 # …and nothing of them in the image itself
 for p in claude-desktop claude-desktop-unofficial code; do
     if rpm -q "${p}" >/dev/null 2>&1; then echo "::error::${p} must not be in the image"; exit 1; fi
@@ -27,13 +74,13 @@ done
 # Move everything RPMs put there into /usr and link it back at boot.
 if [[ -d /var/opt ]] && [[ -n "$(ls -A /var/opt)" ]]; then
     mkdir -p /usr/lib/opt
-    echo "d /var/opt 0755 root root -" > /usr/lib/tmpfiles.d/gladsheim-opt.conf
+    echo "d /var/opt 0755 root root -" > /usr/lib/tmpfiles.d/avola-opt.conf
     for dir in /var/opt/*; do
         name=$(basename "${dir}")
         mv "${dir}" "/usr/lib/opt/${name}"
-        echo "L+ /var/opt/${name} - - - - /usr/lib/opt/${name}" >> /usr/lib/tmpfiles.d/gladsheim-opt.conf
+        echo "L+ /var/opt/${name} - - - - /usr/lib/opt/${name}" >> /usr/lib/tmpfiles.d/avola-opt.conf
     done
-    cat /usr/lib/tmpfiles.d/gladsheim-opt.conf
+    cat /usr/lib/tmpfiles.d/avola-opt.conf
     # SELinux: label /usr/lib/opt like /opt, or services there may not start
     # (Valhalla: TCC's tccd failed with "denied { entrypoint }" as lib_t)
     dnf5 -y install --setopt=install_weak_deps=False policycoreutils-python-utils
@@ -59,7 +106,7 @@ fi
 # Fedora enables the display manager at install time, not in the image.
 # Systems that arrive via `bootc switch` (e.g. from Valhalla COSMIC with its
 # greeter) would otherwise boot to a text console. Fedora's KDE default since
-# Fedora 44 is Plasma Login Manager; Gladsheim uses SDDM with its own theme
+# Fedora 44 is Plasma Login Manager; Avola OS KDE uses SDDM with its own theme
 # instead (55-login.sh – Markus's choice 2026-12-08).
 bash "${CTX}/build_files/check-desktop.sh"
 systemctl enable --force sddm.service
@@ -77,7 +124,7 @@ echo 'LANG=en_US.UTF-8' > /etc/locale.conf
 printf 'KEYMAP=de\nXKBLAYOUT=de\n' > /etc/vconsole.conf
 mkdir -p /etc/X11/xorg.conf.d
 cat > /etc/X11/xorg.conf.d/00-keyboard.conf <<'EOF'
-# Gladsheim default: German keyboard. Changed by Anaconda / localectl as usual.
+# Avola OS default: German keyboard. Changed by Anaconda / localectl as usual.
 Section "InputClass"
         Identifier "system-keyboard"
         MatchIsKeyboard "on"
@@ -90,15 +137,15 @@ EOF
 # spin's Flatpaks – from a timer 2 minutes after boot, not as part of the boot
 # (as a boot service it held the boot open while ~1 GB downloaded; boot test
 # 2026-12-11). It repeats every 6 hours until it has succeeded for the list.
-systemctl disable gladsheim-flathub.service 2>/dev/null || true
-systemctl enable gladsheim-flathub.timer
-[[ $(systemctl is-enabled gladsheim-flathub.service 2>&1 || true) != enabled ]]
+systemctl disable avola-flathub.service 2>/dev/null || true
+systemctl enable avola-flathub.timer
+[[ $(systemctl is-enabled avola-flathub.service 2>&1 || true) != enabled ]]
 if [[ -f /usr/lib/systemd/system/flatpak-add-fedora-repos.service ]]; then
     systemctl mask flatpak-add-fedora-repos.service
 fi
 # Per-user setup at login (Claude Code CLI, …) for every user
-systemctl --global enable gladsheim-user-setup.service
-systemctl --global enable gladsheim-app-update.timer
+systemctl --global enable avola-user-setup.service
+systemctl --global enable avola-app-update.timer
 # Automatic updates: download + stage in the background, applied on the next
 # reboot you choose (never reboots on its own)
 if [[ -f /etc/rpm-ostreed.conf ]] && grep -qE '^#?AutomaticUpdatePolicy=' /etc/rpm-ostreed.conf; then
@@ -109,7 +156,7 @@ fi
 systemctl enable rpm-ostreed-automatic.timer
 
 # --- Image signature policy -------------------------------------------------
-# Every Gladsheim spin (spins/*.md) is signed with the same key, and every
+# Every Avola OS KDE spin (spins/*.md) is signed with the same key, and every
 # image trusts all of them – so switching spin (mini → dx) is checked too, not
 # only updates of the same image. Per-image rules, not one for the whole
 # ghcr.io/markus-peter namespace: Starhaven lives there with its own key.
@@ -122,8 +169,12 @@ systemctl enable rpm-ostreed-automatic.timer
 # more specific scope and win for our images either way (Markus, 2026-12-16).
 IMAGE_VENDOR=${IMAGE_VENDOR,,}   # registry paths are lowercase
 if [[ -f "${CTX}/cosign.pub" ]]; then
-    KEY=/etc/pki/containers/gladsheim.pub
+    KEY=/etc/pki/containers/avola.pub
     install -Dm644 "${CTX}/cosign.pub" "${KEY}"
+    # The same key under its name before the Avola rename (2026-12-19), for a machine whose
+    # policy.json was edited by hand and so keeps pointing at it. Remove with the transition.
+    install -Dm644 "${CTX}/cosign.pub" /etc/pki/containers/gladsheim.pub
+    rm -f /etc/containers/registries.d/gladsheim.yaml   # two files for the same images would clash
     mapfile -t SPINS < <(find "${CTX}/spins" -maxdepth 1 -name '*.md' -printf '%f\n' | sed 's/\.md$//' | sort)
     printf '%s\n' "${SPINS[@]}" | grep -qx "${IMAGE_NAME}"
     # Image rename Gladsheim → Avola OS (2026-12-18): images also trust the other
@@ -141,7 +192,7 @@ if [[ -f "${CTX}/cosign.pub" ]]; then
         for s in "${SPINS[@]}"; do
             printf '  ghcr.io/%s/%s:\n    use-sigstore-attachments: true\n' "${IMAGE_VENDOR}" "${s,,}"
         done
-    } > /etc/containers/registries.d/gladsheim.yaml
+    } > /etc/containers/registries.d/avola.yaml
     rm -f "/etc/containers/registries.d/${IMAGE_NAME}.yaml" "/etc/pki/containers/${IMAGE_NAME}.pub"
     POLICY=/etc/containers/policy.json
     command -v jq >/dev/null || dnf5 -y install --setopt=install_weak_deps=False jq
@@ -203,7 +254,7 @@ bash "${CTX}/build_files/check-desktop.sh"
 # Fedora underneath; VERSION_ID stays Fedora's "45" (dnf takes $releasever from
 # fedora-release, repos and toolbox use the Fedora version). VARIANT = the KDE
 # edition. Fedora's trademark guidelines allow "based on Fedora" – it is in VERSION.
-# What people read (boot menu, About): "Avola OS Gladsheim 26.12.18 alpha" – made
+# What people read (boot menu, About): "Avola OS KDE 26.12.19 alpha" – made
 # from the same date as the image tag 45.20261218, which stays the machine version
 # (IMAGE_VERSION, promote, the switcher). A second build that day: 26.12.18.1.
 echo "os-release from the base image:"; cat /usr/lib/os-release
@@ -219,8 +270,8 @@ sed -i -E \
     -e 's/^ID=.*/ID=avola/' \
     -e '/^ID_LIKE=/d' \
     -e '/^VARIANT=/d' -e '/^VARIANT_ID=/d' \
-    -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Avola OS Gladsheim ${SHOWN} ${MILESTONE}\"/" \
-    -e "s/^VERSION=.*/VERSION=\"${SHOWN} ${MILESTONE} (Gladsheim, based on Fedora 45)\"/" \
+    -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Avola OS KDE ${SHOWN} ${MILESTONE}\"/" \
+    -e "s/^VERSION=.*/VERSION=\"${SHOWN} ${MILESTONE} (KDE, based on Fedora 45)\"/" \
     -e '/^IMAGE_VERSION=/d' \
     -e 's/^LOGO=.*/LOGO=avola-os/' \
     -e 's#^HOME_URL=.*#HOME_URL="https://github.com/Markus-Peter/Avola-OS-KDE"#' \
@@ -232,8 +283,8 @@ sed -i -E \
     /usr/lib/os-release
 sed -i '/^ID=avola$/a ID_LIKE=fedora' /usr/lib/os-release
 {
-    echo 'VARIANT="Gladsheim (KDE)"'
-    echo 'VARIANT_ID=gladsheim'
+    echo 'VARIANT="KDE"'
+    echo 'VARIANT_ID=kde'
     echo "IMAGE_VERSION=\"${GVERSION}\""
     echo "IMAGE_NAME=\"${IMAGE_NAME}\""
 } >> /usr/lib/os-release
@@ -242,8 +293,8 @@ grep -qx 'NAME="Avola OS"' /usr/lib/os-release
 grep -qx 'ID=avola' /usr/lib/os-release
 grep -qx 'ID_LIKE=fedora' /usr/lib/os-release
 grep -qx 'VERSION_ID=45' /usr/lib/os-release
-grep -qx 'VARIANT_ID=gladsheim' /usr/lib/os-release
-grep -qx "PRETTY_NAME=\"Avola OS Gladsheim ${SHOWN} ${MILESTONE}\"" /usr/lib/os-release
+grep -qx 'VARIANT_ID=kde' /usr/lib/os-release
+grep -qx "PRETTY_NAME=\"Avola OS KDE ${SHOWN} ${MILESTONE}\"" /usr/lib/os-release
 grep -qx "IMAGE_VERSION=\"${GVERSION}\"" /usr/lib/os-release
 [[ $(grep -c '^ID=' /usr/lib/os-release) == 1 ]]
 grep -qx 'LOGO=avola-os' /usr/lib/os-release
@@ -265,7 +316,7 @@ for f in /usr/lib/tmpfiles.d/*.conf; do
     if grep -qE '^[A-Za-z]+[!+^=~-]*[[:space:]]+/(home|srv|root)/?[[:space:]]' "${f}"; then
         echo "tmpfiles: commenting out in ${f}:"
         grep -nE '^[A-Za-z]+[!+^=~-]*[[:space:]]+/(home|srv|root)/?[[:space:]]' "${f}"
-        sed -i -E 's@^([A-Za-z]+[!+^=~-]*[[:space:]]+/(home|srv|root)/?[[:space:]].*)$@# Gladsheim: link into /var on image systems – \1@' "${f}"
+        sed -i -E 's@^([A-Za-z]+[!+^=~-]*[[:space:]]+/(home|srv|root)/?[[:space:]].*)$@# Avola OS: link into /var on image systems – \1@' "${f}"
     fi
 done
 if systemd-tmpfiles --cat-config 2>/dev/null | grep -E '^[A-Za-z]+[!+^=~-]*[[:space:]]+/(home|srv|root)/?[[:space:]]'; then
@@ -274,7 +325,7 @@ fi
 
 # --- Qt tools on PATH (VM 2026-12-16): xdg-mime calls `qtpaths` (and some scripts `qdbus`),
 # which Fedora ships only in /usr/lib64/qt6/bin – so registering an app for a file type failed
-# ("qtpaths: command not found", seen when gladsheim-app installed Claude Desktop)
+# ("qtpaths: command not found", seen when avola-app installed Claude Desktop)
 for t in qtpaths qdbus; do
     if ! command -v "${t}" >/dev/null; then
         for src in /usr/lib64/qt6/bin/${t} /usr/bin/${t}6 /usr/lib64/qt6/bin/${t}6; do

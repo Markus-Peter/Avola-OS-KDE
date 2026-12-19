@@ -1,13 +1,13 @@
 #!/usr/bin/bash
-# gladsheim-brew – Homebrew for command-line tools (app policy: Helix, Vim,
+# avola-brew – Homebrew for command-line tools (app policy: Helix, Vim,
 # Codex CLI, Ollama …), set up on first use. Nothing of Homebrew is in the
 # image: it lives in /home/linuxbrew/.linuxbrew (Homebrew's standard Linux
 # prefix, so its prebuilt "bottles" work), which survives image updates.
 #
-#   gladsheim-brew setup     install Homebrew (once; asks for your password to
+#   avola-brew setup     install Homebrew (once; asks for your password to
 #                            create /home/linuxbrew for you)
-#   gladsheim-brew update    brew update + upgrade (gladsheim-app's daily timer)
-#   gladsheim-brew status
+#   avola-brew update    brew update + upgrade (avola-app's daily timer)
+#   avola-brew status
 #
 # Typing `brew` before setup runs the setup first (/usr/bin/brew).
 # The first install uses a pinned Homebrew release (tag + commit, checked);
@@ -17,10 +17,10 @@ set -euo pipefail
 BREW_TAG=7.0.21
 BREW_COMMIT=013bf00d550d9645bbbb3bc62071157d5069ec9f
 BREW_REPO=https://github.com/Homebrew/brew
-PREFIX=${GLADSHEIM_BREW_PREFIX:-/home/linuxbrew/.linuxbrew}
+PREFIX=${AVOLA_BREW_PREFIX:-/home/linuxbrew/.linuxbrew}
 BREW=${PREFIX}/bin/brew
 
-die() { echo "gladsheim-brew: $*" >&2; exit 1; }
+die() { echo "avola-brew: $*" >&2; exit 1; }
 
 installed() { [[ -x ${BREW} ]]; }
 
@@ -64,7 +64,7 @@ case ${1:-status} in
     update) update ;;
     status)
         if installed; then "${BREW}" --version | head -1; echo "prefix: ${PREFIX}"
-        else echo "Homebrew is not set up yet – run: gladsheim-brew setup (or just: brew)"; fi
+        else echo "Homebrew is not set up yet – run: avola-brew setup (or just: brew)"; fi
         ;;
     *) sed -n '2,15p' "$0"; exit 1 ;;
 esac

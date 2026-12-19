@@ -1,9 +1,9 @@
 name: Boot test
 
-# Boots a published Gladsheim image in a throw-away VM on the runner (bcvk,
+# Boots a published Avola OS KDE image in a throw-away VM on the runner (bcvk,
 # no graphics card; a test copy of the image writes the report into its journal
 # and powers off) and prints a report: boot time and what slowed it down,
-# failed units, errors, Gladsheim's own services, the default wallpaper, SDDM
+# failed units, errors, Avola OS's own services, the default wallpaper, SDDM
 # autologin. A second job compares the package lists of two image tags.
 # Does not build or change the image. Start it by hand: Actions → Boot test.
 
@@ -71,7 +71,7 @@ jobs:
         run: podman pull "${IMAGE}:${{ inputs.tag }}"
 
       - name: Add the report to a test copy of the image
-        # Gladsheim has no SSH server running (Kinoite default), so the VM
+        # Avola OS has no SSH server running (Kinoite default), so the VM
         # writes its report into its own journal and powers off by itself.
         # Only this throw-away copy gets the report service; the published
         # image is not changed.
@@ -91,21 +91,21 @@ jobs:
           systemd-analyze blame --no-pager 2>&1 | head -25
           echo "--- critical chain to graphical.target"
           systemd-analyze critical-chain --no-pager graphical.target 2>&1 | head -30
-          echo "=== Gladsheim services"
-          for u in display-manager sddm plasmalogin gladsheim-grub-sync gladsheim-flathub tccd bootloader-update \
+          echo "=== Avola OS services"
+          for u in display-manager sddm plasmalogin avola-migrate avola-grub-sync avola-flathub tccd bootloader-update \
                    rpm-ostreed-automatic.timer NetworkManager-wait-online systemd-remount-fs \
-                   gladsheim-gpu-memory gladsheim-groups tailscaled virtqemud.socket; do
+                   avola-gpu-memory avola-groups tailscaled virtqemud.socket; do
             echo "$u: $(systemctl is-enabled $u 2>&1) / $(systemctl is-active $u 2>&1)"
           done
-          echo "--- gladsheim-groups / gpu-memory log"
-          journalctl -b -u gladsheim-groups -u gladsheim-gpu-memory --no-pager -o cat 2>&1 | tail -10
+          echo "--- avola-groups / gpu-memory log"
+          journalctl -b -u avola-groups -u avola-gpu-memory --no-pager -o cat 2>&1 | tail -10
           echo "--- groups: $(getent group libvirt 2>&1)"
-          echo "--- gladsheim-flathub log"
-          journalctl -b -u gladsheim-flathub --no-pager -o cat 2>&1 | tail -15
+          echo "--- avola-flathub log"
+          journalctl -b -u avola-flathub --no-pager -o cat 2>&1 | tail -15
           echo "--- bootloader-update log"
           journalctl -b -u bootloader-update --no-pager -o cat 2>&1 | tail -6
           echo "--- user units enabled globally"
-          systemctl --global is-enabled gladsheim-user-setup.service gladsheim-app-update.timer avola-theme-apps.path 2>&1 | tr '\n' ' '; echo
+          systemctl --global is-enabled avola-user-setup.service avola-app-update.timer avola-theme-apps.path 2>&1 | tr '\n' ' '; echo
           ls /usr/lib/systemd/user/plasma-workspace.target.wants/ 2>&1
           echo "=== who is logged in (CI has no user of its own)"
           loginctl list-sessions --no-pager 2>&1
@@ -124,7 +124,7 @@ jobs:
           echo "=== container policy and pulls (podman, distrobox)"
           echo "policy default: $(jq -c .default /etc/containers/policy.json 2>&1)"
           echo "transports open by default: $(jq -r '[.transports | to_entries[] | select(.value[""][0].type == "insecureAcceptAnything") | .key] | join(" ")' /etc/containers/policy.json 2>&1)"
-          echo "Gladsheim rules: $(jq -r '[.transports.docker | to_entries[] | select(.value[0].type == "sigstoreSigned") | .key] | join(" ")' /etc/containers/policy.json 2>&1)"
+          echo "Avola OS rules: $(jq -r '[.transports.docker | to_entries[] | select(.value[0].type == "sigstoreSigned") | .key] | join(" ")' /etc/containers/policy.json 2>&1)"
           for img in quay.io/libpod/busybox:latest docker.io/library/alpine:latest; do
             if podman pull -q "$img" >/dev/null 2>/tmp/pull.err; then echo "podman pull $img: OK"
             else echo "podman pull $img: FAILED – $(tail -1 /tmp/pull.err)"; fi
@@ -185,18 +185,18 @@ jobs:
           REPORT
           # Started by a timer, not as part of the boot – so the boot can finish
           # and systemd-analyze can measure it.
-          cat > /tmp/ctx/gladsheim-ci-report.service <<'UNIT'
+          cat > /tmp/ctx/avola-ci-report.service <<'UNIT'
           [Unit]
           Description=CI boot report
           [Service]
           Type=oneshot
-          ExecStart=/usr/bin/bash /usr/libexec/gladsheim-ci-report.sh
+          ExecStart=/usr/bin/bash /usr/libexec/avola-ci-report.sh
           ExecStartPost=-/usr/bin/systemctl --no-block poweroff
           StandardOutput=journal
           SyslogIdentifier=ci-report
           TimeoutStartSec=600
           UNIT
-          cat > /tmp/ctx/gladsheim-ci-report.timer <<'UNIT'
+          cat > /tmp/ctx/avola-ci-report.timer <<'UNIT'
           [Unit]
           Description=CI boot report, 3 minutes after boot
           [Timer]
@@ -206,18 +206,18 @@ jobs:
           UNIT
           cat > /tmp/ctx/Containerfile <<EOF
           FROM ${IMAGE}:${{ inputs.tag }}
-          COPY report.sh /usr/libexec/gladsheim-ci-report.sh
-          COPY gladsheim-ci-report.service gladsheim-ci-report.timer /usr/lib/systemd/system/
-          RUN systemctl enable gladsheim-ci-report.timer
+          COPY report.sh /usr/libexec/avola-ci-report.sh
+          COPY avola-ci-report.service avola-ci-report.timer /usr/lib/systemd/system/
+          RUN systemctl enable avola-ci-report.timer
           EOF
-          podman build -t localhost/gladsheim-ci-test /tmp/ctx
+          podman build -t localhost/avola-ci-test /tmp/ctx
 
       - name: Boot and report
         run: |
           set -uo pipefail
           mkdir -p /tmp/vmlogs
           timeout 1200 bcvk ephemeral run --rm --memory 10G --vcpus 2 --output journal \
-            --log-dir=journal,console=/tmp/vmlogs localhost/gladsheim-ci-test > /tmp/vm-stdout.txt 2>&1
+            --log-dir=journal,console=/tmp/vmlogs localhost/avola-ci-test > /tmp/vm-stdout.txt 2>&1
           echo "bcvk exit: $?"
           jq -r 'select(.SYSLOG_IDENTIFIER == "ci-report") | .MESSAGE' /tmp/vmlogs/journal.json > "${RUNNER_TEMP}/report.txt" 2>/dev/null || true
           if [ -s "${RUNNER_TEMP}/report.txt" ]; then

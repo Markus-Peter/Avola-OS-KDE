@@ -1,5 +1,5 @@
 [Unit]
-Description=Gladsheim: update apps installed with gladsheim-app once a day
+Description=Avola OS: update apps installed with avola-app once a day
 
 [Timer]
 OnStartupSec=15min

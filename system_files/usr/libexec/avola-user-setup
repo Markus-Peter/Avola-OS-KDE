@@ -1,6 +1,6 @@
 #!/usr/bin/bash
-# gladsheim-user-setup.service (systemd user unit) – runs at every login and
-# installs what the spin lists in /usr/share/gladsheim/first-login.txt into
+# avola-user-setup.service (systemd user unit) – runs at every login and
+# installs what the spin lists in /usr/share/avola/first-login.txt into
 # the user's home, once. Without network it waits up to 2 minutes, then gives
 # up quietly and tries again at the next login.
 #
@@ -8,14 +8,20 @@
 #   claude-code   Claude Code CLI, official installer → ~/.local/bin/claude
 set -uo pipefail
 
-LIST=/usr/share/gladsheim/first-login.txt
-STATE=${XDG_STATE_HOME:-$HOME/.local/state}/gladsheim
+LIST=/usr/share/avola/first-login.txt
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/avola
+# Before the shell's one-time home migration (Avola rename 2026-12-19): keep using the old folder,
+# so nothing is installed twice
+OLD=${XDG_STATE_HOME:-$HOME/.local/state}/gladsheim
+[[ -e ${STATE} || ! -d ${OLD} || -L ${OLD} ]] || STATE=${OLD}
 mkdir -p "${STATE}"
+# Menu entries of apps installed before the rename get their new names
+avola-app migrate >/dev/null 2>&1 || true
 
 online() { curl -fsS -o /dev/null --max-time 10 https://claude.ai/install.sh; }
 
 notify() {
-    command -v notify-send >/dev/null && notify-send -a Gladsheim "Gladsheim" "$1" || true
+    command -v notify-send >/dev/null && notify-send -a "Avola OS" "Avola OS" "$1" || true
 }
 
 install_claude_code() {

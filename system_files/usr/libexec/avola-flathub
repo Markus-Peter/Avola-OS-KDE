@@ -1,16 +1,16 @@
 #!/usr/bin/bash
-# gladsheim-flathub.service – runs at boot (needs network):
+# avola-flathub.service – runs at boot (needs network):
 #  1. Flathub as the system Flatpak remote, unfiltered (Fedora's remote builds
 #     its Flatpaks without patented codecs)
 #  2. apps installed from Fedora's remote are reinstalled from Flathub
 #     (same app id: settings and data in ~/.var/app stay)
-#  3. the spin's Flatpaks (/usr/share/gladsheim/flatpaks.txt) are installed
+#  3. the spin's Flatpaks (/usr/share/avola/flatpaks.txt) are installed
 # Runs until it has succeeded once for the current list; a new image with a
 # changed list runs it again. Apps removed from the list are NOT uninstalled.
 set -uo pipefail
 
-LIST=/usr/share/gladsheim/flatpaks.txt
-STAMP=/var/lib/gladsheim/flathub.done
+LIST=/usr/share/avola/flatpaks.txt
+STAMP=/var/lib/avola/flathub.done
 FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
 
 want=$(sha256sum "${LIST}" 2>/dev/null | cut -d' ' -f1)
@@ -19,8 +19,8 @@ if [[ -f ${STAMP} && $(cat "${STAMP}") == "${want}" ]]; then
     exit 0
 fi
 
-flatpak remotes --system --columns=name > /tmp/gladsheim-remotes.txt 2>/dev/null || true
-if grep -qx flathub /tmp/gladsheim-remotes.txt; then
+flatpak remotes --system --columns=name > /tmp/avola-remotes.txt 2>/dev/null || true
+if grep -qx flathub /tmp/avola-remotes.txt; then
     flatpak remote-modify --system --no-filter --enable flathub || exit 1
 else
     flatpak remote-add --system --if-not-exists flathub "${FLATHUB}" || exit 1
@@ -28,16 +28,16 @@ fi
 flatpak update --system --appstream flathub >/dev/null 2>&1 || true
 
 fail=0
-flatpak list --system --app --columns=application,origin > /tmp/gladsheim-apps.txt 2>/dev/null || true
+flatpak list --system --app --columns=application,origin > /tmp/avola-apps.txt 2>/dev/null || true
 while read -r app origin; do
     [[ ${origin} == fedora* ]] || continue
     if flatpak remote-info --system flathub "${app}" >/dev/null 2>&1; then
         flatpak install --system -y --noninteractive --reinstall flathub "${app}" \
             && echo "${app}: now from Flathub" || { echo "${app}: reinstall failed"; fail=1; }
     fi
-done < /tmp/gladsheim-apps.txt
+done < /tmp/avola-apps.txt
 for remote in fedora fedora-testing; do
-    if grep -qx "${remote}" /tmp/gladsheim-remotes.txt; then
+    if grep -qx "${remote}" /tmp/avola-remotes.txt; then
         flatpak remote-modify --system --disable "${remote}" && echo "remote ${remote} switched off"
     fi
 done
@@ -53,7 +53,7 @@ while read -r app; do
     fi
 done < "${LIST}"
 
-rm -f /tmp/gladsheim-remotes.txt /tmp/gladsheim-apps.txt
+rm -f /tmp/avola-remotes.txt /tmp/avola-apps.txt
 (( fail )) && exit 1
 mkdir -p "${STAMP%/*}"
 echo "${want}" > "${STAMP}"

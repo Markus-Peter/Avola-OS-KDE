@@ -1,37 +1,42 @@
 #!/usr/bin/bash
 # Puts the boot menu look into GRUB: the Avola OS menu from the image (or a
-# downloaded theme's, or the classic Gladsheim one), its fonts and a 5 second timeout. Taken over from the Valhalla
+# downloaded theme's, or the classic one), its fonts and a 5 second timeout. Taken over from the Valhalla
 # builds (valhalla-grub-sync); takes over their files in /boot as well.
 #
 # GRUB reads /boot, which image updates never touch, so this runs at every boot
-# (gladsheim-grub-sync.service).
-# It writes /boot/grub2/gladsheim/ and /boot/grub2/custom.cfg, which every
-# Fedora grub.cfg sources last. A custom.cfg that is neither Gladsheim's nor
+# (avola-grub-sync.service).
+# It writes /boot/grub2/avola/ and /boot/grub2/custom.cfg, which every
+# Fedora grub.cfg sources last. A custom.cfg that is neither ours (Avola, Gladsheim) nor
 # the old Valhalla one is left alone. Nothing is written when nothing changed.
 set -euo pipefail
 
-SRC=/usr/share/gladsheim
-STATE=/var/lib/gladsheim/grub
+SRC=/usr/share/avola
+STATE=/var/lib/avola/grub
 BOOT=/boot/grub2
-DEST=${BOOT}/gladsheim
-OLD_DEST=${BOOT}/valhalla
-MARK="# Gladsheim: written by gladsheim-grub-sync"
-OLD_MARK="# Valhalla: written by valhalla-grub-sync"
+DEST=${BOOT}/avola
+# Folders and marks of earlier names: their custom.cfg counts as ours and is replaced,
+# their theme folder is removed (Gladsheim until the Avola rename 2026-12-19, Valhalla before)
+OLD_DESTS=("${BOOT}/gladsheim" "${BOOT}/valhalla")
+MARK="# Avola OS: written by avola-grub-sync"
+OLD_MARKS=("# Gladsheim: written by gladsheim-grub-sync" "# Valhalla: written by valhalla-grub-sync")
 # Placeholder "X" while the image is clean KDE (the logo stays in the themes repo)
 LOGO=${SRC}/branding/placeholder-x.svg
-# Machine-wide look settings (Gladsheim Settings writes them with the admin
+# Machine-wide look settings (Avola settings writes them with the admin
 # password): boot-look=std1|std2|runes, boot-background=granite|stones
-CONF=/etc/gladsheim/system-look.conf
+CONF=/etc/avola/system-look.conf
+# Before avola-migrate.service has moved the settings (Avola rename 2026-12-19): the old folders
+[[ -e ${CONF} || ! -e /etc/gladsheim/system-look.conf ]] || CONF=/etc/gladsheim/system-look.conf
+[[ -e ${STATE} || ! -e /var/lib/gladsheim/grub ]] || STATE=/var/lib/gladsheim/grub
 RUNES=${SRC}/grub/runes
 # The Avola OS boot menu (themes repo dist/avola/grub; fonts made by 65-boot.sh)
 AVOLA=/usr/share/grub/themes/avola
 
 if [[ ! -d ${BOOT} ]]; then
-    echo "gladsheim-grub-sync: no ${BOOT}, not a GRUB system – nothing to do"
+    echo "avola-grub-sync: no ${BOOT}, not a GRUB system – nothing to do"
     exit 0
 fi
 
-# Colours: neutral dark ones. A file /var/lib/gladsheim/grub/colors with
+# Colours: neutral dark ones. A file /var/lib/avola/grub/colors with
 # background=, foreground=, accent= lines (six hex digits each) overrides them.
 bg=0b0b0e fg=d8d8d8 accent=ffffff
 if [[ -r ${STATE}/colors ]]; then
@@ -50,15 +55,15 @@ dim=$(mix "${fg}" "${bg}" 0)$(mix "${fg}" "${bg}" 2)$(mix "${fg}" "${bg}" 4)
 
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
-mkdir -p "${work}/gladsheim"
+mkdir -p "${work}/avola"
 
 # --- Runes boot menus (themes repo, three levels) --------------------------------
 look=std1 background=granite btheme=""
 if [[ -r ${CONF} ]]; then
     while IFS='=' read -r key value; do
         case ${key} in
-            # a downloaded theme's boot menu, installed by gladsheim-theme-system (admin password)
-            boot-theme) [[ ${value} =~ ^/var/lib/gladsheim/themes/[a-z0-9-]+/grub/[a-z0-9-]+$ ]] && btheme=${value} ;;
+            # a downloaded theme's boot menu, installed by avola-theme-system (admin password)
+            boot-theme) [[ ${value} =~ ^/var/lib/(avola|gladsheim)/themes/[a-z0-9-]+/grub/[a-z0-9-]+$ ]] && btheme=${value} ;;
             boot-look) [[ ${value} =~ ^(std1|std2|runes)$ ]] && look=${value} ;;
             boot-background) [[ ${value} =~ ^(granite|stones)$ ]] && background=${value} ;;
         esac
@@ -69,37 +74,37 @@ RTHEME=${RUNES}/runes-grub-${look}
 # Order: a downloaded theme's boot menu, then the image's Avola menu, then Runes, then classic
 if [[ -z ${btheme} && -f ${AVOLA}/theme.txt && -f ${SRC}/grub/fonts/avola-regular-30.pf2 \
       && -f ${SRC}/grub/fonts/avola-bold-30.pf2 && -f ${SRC}/grub/fonts/avola-regular-20.pf2 ]]; then
-    cp -r "${AVOLA}/." "${work}/gladsheim/"
-    cp "${SRC}"/grub/fonts/avola-*.pf2 "${work}/gladsheim/"
+    cp -r "${AVOLA}/." "${work}/avola/"
+    cp "${SRC}"/grub/fonts/avola-*.pf2 "${work}/avola/"
     # Secure Boot: signed GRUB refuses unsigned fonts and only has its built-in 8x16 one.
     # The same layout without font names, smaller rows, at 1024x768 (the firmware scales it).
     sed -E -e '/^[a-z-]+-font:/d' -e '/^ *(item_font|selected_item_font|font) *=/d' \
         -e 's/^( *item_height *= *)[0-9]+$/\128/' -e 's/^( *item_spacing *= *)[0-9]+$/\14/' \
         -e 's/^( *height *= *)264$/\1200/' \
-        "${work}/gladsheim/theme.txt" > "${work}/gladsheim/theme-sb.txt"
-    bg=$(sed -nE 's/^desktop-color: *"#([0-9A-Fa-f]{6})".*/\1/p' "${work}/gladsheim/theme.txt" | tr 'A-F' 'a-f')
+        "${work}/avola/theme.txt" > "${work}/avola/theme-sb.txt"
+    bg=$(sed -nE 's/^desktop-color: *"#([0-9A-Fa-f]{6})".*/\1/p' "${work}/avola/theme.txt" | tr 'A-F' 'a-f')
     [[ ${bg} =~ ^[0-9a-f]{6}$ ]] || bg=0e0f13
     look=avola background=-
     cat > "${work}/custom.cfg" <<EOF
 ${MARK} at every boot – edits here are overwritten.
-# Remove /boot/grub2/custom.cfg and disable gladsheim-grub-sync.service for Fedora's look.
+# Remove /boot/grub2/custom.cfg and disable avola-grub-sync.service for Fedora's look.
 # Boot menu: Avola OS (image)
 set timeout=5
 set timeout_style=menu
 insmod all_video
 insmod gfxterm
 insmod jpeg
-set gladsheim=\$prefix/gladsheim
-if loadfont \$gladsheim/avola-regular-30.pf2; then
-  loadfont \$gladsheim/avola-bold-30.pf2
-  loadfont \$gladsheim/avola-regular-20.pf2
+set avola=\$prefix/avola
+if loadfont \$avola/avola-regular-30.pf2; then
+  loadfont \$avola/avola-bold-30.pf2
+  loadfont \$avola/avola-regular-20.pf2
   # laid out from the screen's centre: any resolution
   set gfxmode=auto
-  set theme=\$gladsheim/theme.txt
+  set theme=\$avola/theme.txt
 else
   # Secure Boot: no unsigned fonts, only GRUB's built-in 8x16 one
   set gfxmode=1024x768,800x600,auto
-  set theme=\$gladsheim/theme-sb.txt
+  set theme=\$avola/theme-sb.txt
 fi
 terminal_output gfxterm
 # Text background of the loading window: the theme's background, not black
@@ -111,39 +116,39 @@ EOF
 # Runes needs Unifont; a downloaded theme only the image's menu fonts (Adwaita Sans 36, JetBrains Mono 26)
 elif [[ -f ${RTHEME}/theme.txt && -f ${SRC}/grub/fonts/menu.pf2 \
       && ( ${RTHEME} == "${btheme}" || -f ${SRC}/grub/fonts/unicode.pf2 ) ]]; then
-    cp -r "${RTHEME}/." "${work}/gladsheim/"
+    cp -r "${RTHEME}/." "${work}/avola/"
     # The background choice (Runes): the picture and the matching terminal-window colour
-    [[ -f ${work}/gladsheim/background-${background}.jpg ]] \
-        && cp "${work}/gladsheim/background-${background}.jpg" "${work}/gladsheim/background.jpg"
-    [[ -f ${work}/gladsheim/terminal_box_c-${background}.jpg ]] \
-        && cp "${work}/gladsheim/terminal_box_c-${background}.jpg" "${work}/gladsheim/terminal_box_c.jpg"
+    [[ -f ${work}/avola/background-${background}.jpg ]] \
+        && cp "${work}/avola/background-${background}.jpg" "${work}/avola/background.jpg"
+    [[ -f ${work}/avola/terminal_box_c-${background}.jpg ]] \
+        && cp "${work}/avola/terminal_box_c-${background}.jpg" "${work}/avola/terminal_box_c.jpg"
     # GRUB fonts: Unifont plus the big menu fonts, so a theme may use any of
     # "Unifont Regular 16", "Adwaita Sans Regular 36", "JetBrains Mono Regular 26"
-    cp "${SRC}"/grub/fonts/*.pf2 "${work}/gladsheim/"
+    cp "${SRC}"/grub/fonts/*.pf2 "${work}/avola/"
     # Text background of GRUB's loading window = the background's mean colour
     bg=""
-    [[ -f ${work}/gladsheim/terminal_box_c.jpg ]] && \
-        bg=$(magick "${work}/gladsheim/terminal_box_c.jpg" -scale '1x1!' -format '%[hex:u.p{0,0}]' info: \
+    [[ -f ${work}/avola/terminal_box_c.jpg ]] && \
+        bg=$(magick "${work}/avola/terminal_box_c.jpg" -scale '1x1!' -format '%[hex:u.p{0,0}]' info: \
             | tr 'A-F' 'a-f' | cut -c1-6)
     [[ ${bg} =~ ^[0-9a-f]{6}$ ]] || bg=242731
     accent=e8c35a
     cat > "${work}/custom.cfg" <<EOF
 ${MARK} at every boot – edits here are overwritten.
-# Remove /boot/grub2/custom.cfg and disable gladsheim-grub-sync.service for Fedora's look.
+# Remove /boot/grub2/custom.cfg and disable avola-grub-sync.service for Fedora's look.
 # Boot menu: $( [[ ${RTHEME} == "${btheme}" && -n ${btheme} ]] && echo "${btheme##*/} (downloaded theme)" || echo "Runes ${look}, background ${background}" )
 set timeout=5
 set timeout_style=menu
 insmod all_video
 insmod gfxterm
 insmod jpeg
-set gladsheim=\$prefix/gladsheim
+set avola=\$prefix/avola
 # With Secure Boot, signed GRUB refuses these unsigned fonts and uses its own.
-$( [[ -f ${work}/gladsheim/unicode.pf2 ]] && echo 'loadfont $gladsheim/unicode.pf2' )
-loadfont \$gladsheim/menu.pf2
-loadfont \$gladsheim/small.pf2
+$( [[ -f ${work}/avola/unicode.pf2 ]] && echo 'loadfont $avola/unicode.pf2' )
+loadfont \$avola/menu.pf2
+loadfont \$avola/small.pf2
 # These boot menus are laid out for 1920x1080
 set gfxmode=1920x1080,auto
-set theme=\$gladsheim/theme.txt
+set theme=\$avola/theme.txt
 terminal_output gfxterm
 # Text background of that terminal window: the background's mean colour, not black
 if insmod gfxterm_background; then
@@ -152,10 +157,10 @@ fi
 export theme
 EOF
 else
-# --- Classic Gladsheim boot menu (logo, big fonts) – used when the Runes files are missing
-cp "${SRC}"/grub/fonts/*.pf2 "${work}/gladsheim/"
+# --- Classic boot menu (logo, big fonts) – used when the Runes files are missing
+cp "${SRC}"/grub/fonts/*.pf2 "${work}/avola/"
 sed -e "s/@BG@/${bg}/g" -e "s/@FG@/${fg}/g" -e "s/@ACCENT@/${accent}/g" -e "s/@DIM@/${dim}/g" \
-    "${SRC}/grub/theme.txt.in" > "${work}/gladsheim/theme.txt"
+    "${SRC}/grub/theme.txt.in" > "${work}/avola/theme.txt"
 # With Secure Boot on, signed GRUB refuses unsigned font files (hardening
 # since the 2022 font CVEs): only its built-in 8x16 font is left. This theme
 # is laid out for that font; custom.cfg picks it when loadfont fails and
@@ -163,7 +168,7 @@ sed -e "s/@BG@/${bg}/g" -e "s/@FG@/${fg}/g" -e "s/@ACCENT@/${accent}/g" -e "s/@D
 sed -e 's/^    item_height = 60$/    item_height = 28/' -e 's/^    item_padding = 18$/    item_padding = 10/' \
     -e 's/^    item_spacing = 8$/    item_spacing = 4/' -e 's/^    height = 40$/    height = 20/' \
     -e 's/"↑ ↓ choose /"Up\/Down choose /' \
-    "${work}/gladsheim/theme.txt" > "${work}/gladsheim/theme-sb.txt"
+    "${work}/avola/theme.txt" > "${work}/avola/theme-sb.txt"
 # Images are baseline JPEGs: Fedora's signed GRUB (Secure Boot, no loadable
 # modules) has a JPEG reader but no PNG reader, and one image it can't read
 # makes it drop the whole theme for the plain text menu. JPEG has no
@@ -173,29 +178,29 @@ blend() { printf '%02x' $(( (16#${1:$3:2} * 15 + 16#${2:$3:2} * 85) / 100 )); }
 sel=$(blend "${accent}" "${bg}" 0)$(blend "${accent}" "${bg}" 2)$(blend "${accent}" "${bg}" 4)
 jpeg=(-depth 8 -colorspace sRGB -type TrueColor -interlace none -sampling-factor 1x1 -quality 95)
 sed "s/currentColor/#${accent}/g" "${LOGO}" |
-    magick -background "#${bg}" -density 400 svg:- -resize 220x220 -flatten "${jpeg[@]}" "JPEG:${work}/gladsheim/logo.jpg"
-magick -size 8x8 "xc:#${sel}" "${jpeg[@]}" "JPEG:${work}/gladsheim/select_c.jpg"
+    magick -background "#${bg}" -density 400 svg:- -resize 220x220 -flatten "${jpeg[@]}" "JPEG:${work}/avola/logo.jpg"
+magick -size 8x8 "xc:#${sel}" "${jpeg[@]}" "JPEG:${work}/avola/select_c.jpg"
 # Terminal window (shown while GRUB loads the system): the background colour
-magick -size 8x8 "xc:#${bg}" "${jpeg[@]}" "JPEG:${work}/gladsheim/terminal_box_c.jpg"
+magick -size 8x8 "xc:#${bg}" "${jpeg[@]}" "JPEG:${work}/avola/terminal_box_c.jpg"
 
 cat > "${work}/custom.cfg" <<EOF
 ${MARK} at every boot – edits here are overwritten.
-# Remove /boot/grub2/custom.cfg and disable gladsheim-grub-sync.service for Fedora's look.
+# Remove /boot/grub2/custom.cfg and disable avola-grub-sync.service for Fedora's look.
 set timeout=5
 set timeout_style=menu
 insmod all_video
 insmod gfxterm
 insmod jpeg
-set gladsheim=\$prefix/gladsheim
-if loadfont \$gladsheim/menu.pf2; then
-  loadfont \$gladsheim/small.pf2
+set avola=\$prefix/avola
+if loadfont \$avola/menu.pf2; then
+  loadfont \$avola/small.pf2
   set gfxmode=auto
-  set theme=\$gladsheim/theme.txt
+  set theme=\$avola/theme.txt
 else
   # Secure Boot: no unsigned fonts, only GRUB's built-in 8x16 one. A lower
   # resolution makes it bigger on screen (the firmware scales it up).
   set gfxmode=800x600,1024x768,auto
-  set theme=\$gladsheim/theme-sb.txt
+  set theme=\$avola/theme-sb.txt
 fi
 terminal_output gfxterm
 # Text background of that terminal window: the theme's background, not black
@@ -207,16 +212,17 @@ EOF
 fi
 
 own_cfg=1
-if [[ -f ${BOOT}/custom.cfg ]] && ! grep -qF "${MARK}" "${BOOT}/custom.cfg" \
-    && ! grep -qF "${OLD_MARK}" "${BOOT}/custom.cfg"; then
-    echo "gladsheim-grub-sync: ${BOOT}/custom.cfg isn't Gladsheim's – left alone (no timeout/theme change)"
+if [[ -f ${BOOT}/custom.cfg ]] && ! grep -qF -e "${MARK}" -e "${OLD_MARKS[0]}" -e "${OLD_MARKS[1]}" "${BOOT}/custom.cfg"; then
+    echo "avola-grub-sync: ${BOOT}/custom.cfg isn't ours – left alone (no timeout/theme change)"
     own_cfg=0
 fi
+old_left=0
+for d in "${OLD_DESTS[@]}"; do [[ -e ${d} ]] && old_left=1; done
 
 # Unchanged? Then don't touch /boot at all.
-if [[ ! -e ${OLD_DEST} ]] && diff -rq "${work}/gladsheim" "${DEST}" >/dev/null 2>&1 &&
+if (( ! old_left )) && diff -rq "${work}/avola" "${DEST}" >/dev/null 2>&1 &&
     { (( ! own_cfg )) || cmp -s "${work}/custom.cfg" "${BOOT}/custom.cfg"; }; then
-    echo "gladsheim-grub-sync: up to date"
+    echo "avola-grub-sync: up to date"
     exit 0
 fi
 
@@ -234,14 +240,14 @@ restore() {
 trap restore EXIT
 
 rm -rf "${DEST}.new"
-cp -r "${work}/gladsheim" "${DEST}.new"
+cp -r "${work}/avola" "${DEST}.new"
 rm -rf "${DEST}"
 mv "${DEST}.new" "${DEST}"
-# The Valhalla builds' theme folder is no longer used once custom.cfg is ours
-if (( own_cfg )); then rm -rf "${OLD_DEST}"; fi
+# The theme folders of earlier names are no longer used once custom.cfg is ours
+if (( own_cfg )); then rm -rf "${OLD_DESTS[@]}"; fi
 if (( own_cfg )); then
     cp "${work}/custom.cfg" "${BOOT}/custom.cfg.new"
     mv -f "${BOOT}/custom.cfg.new" "${BOOT}/custom.cfg"
 fi
 sync -f "${BOOT}"
-echo "gladsheim-grub-sync: GRUB look updated (look ${look}, background ${background}, colour ${bg})"
+echo "avola-grub-sync: GRUB look updated (look ${look}, background ${background}, colour ${bg})"

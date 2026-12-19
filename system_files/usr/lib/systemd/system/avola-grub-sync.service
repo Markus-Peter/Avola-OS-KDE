@@ -1,0 +1,13 @@
+[Unit]
+Description=Avola OS look for the GRUB boot menu (theme, fonts, 5 s timeout)
+Documentation=file:///usr/libexec/avola-grub-sync
+RequiresMountsFor=/boot /var/lib
+After=local-fs.target avola-migrate.service
+ConditionPathIsDirectory=/boot/grub2
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/avola-grub-sync
+
+[Install]
+WantedBy=multi-user.target

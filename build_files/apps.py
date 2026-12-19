@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gladsheim software lists: apps/*.md (one note per app) + spins/*.md (one per image).
+"""Avola OS KDE software lists: apps/*.md (one note per app) + spins/*.md (one per image).
 
 Both are Markdown notes with a frontmatter block, so Obsidian shows and edits
 them as a table (apps/Software.base). This script is the only thing that reads
@@ -25,12 +25,12 @@ SOURCES = {
     "rpm": "installed with dnf into the image (id = package name, or a list of packages)",
     "github-rpm": "newest RPM from a GitHub release (id = owner/repo, match = file pattern)",
     "flatpak": "installed from Flathub at first boot (id = app id)",
-    "first-login": "installed per user at first login (id = known installer, see gladsheim-user-setup)",
-    "menu": "NOT in the image: the app menu offers it, gladsheim-app downloads it into the user's home on request (id = known recipe) – for apps we may not redistribute",
+    "first-login": "installed per user at first login (id = known installer, see avola-user-setup)",
+    "menu": "NOT in the image: the app menu offers it, avola-app downloads it into the user's home on request (id = known recipe) – for apps we may not redistribute",
     "build-step": "handled by its own build step (step = script name); listed for the overview",
 }
 FIRST_LOGIN_IDS = {"claude-code"}
-MENU_IDS = {"claude-desktop", "vscode"}          # recipes in system_files/usr/bin/gladsheim-app
+MENU_IDS = {"claude-desktop", "vscode"}          # recipes in system_files/usr/bin/avola-app
 APP_KEYS = {"name", "source", "id", "edition", "hardware", "repo", "match", "step", "icon"}
 SPIN_KEYS = {"image", "base", "fedora", "edition", "hardware"}
 

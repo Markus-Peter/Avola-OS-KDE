@@ -1,17 +1,21 @@
-# Avola OS – KDE (Gladsheim) – notes for Claude
+# Avola OS KDE – notes for Claude
 
 **Avola OS** ("A Vault Of Lovely Apps") is the name of Markus's distro family
 (2026-12-18). This repo, `Markus-Peter/Avola-OS-KDE` (until then `Gladsheim`),
-builds **Gladsheim**, the KDE edition: image-based (bootc) Fedora Atomic with
+builds **Avola OS KDE**, the KDE edition (called Gladsheim until 2026-12-19): image-based (bootc) Fedora Atomic with
 KDE Plasma (Kinoite base), built in GitHub Actions and published on ghcr.io as
 `avola-os-kde-tuxedo-*`. Successor of the Valhalla builds. Owner: Markus
 (Austria, German keyboard; English system language).
 
 **Names:** "Avola OS" where people read it, `avola` for technical ids,
-`Avola-OS-…` for repos. Gladsheim stays the edition's name, so Gladsheim
-Center/Settings, the `gladsheim-*` commands and units, `/usr/share/gladsheim`
-and the key `gladsheim.pub` keep their names. Old → new map: project doc
-`claude/name-change-avola-os.md`.
+`Avola-OS-…` for repos. **Gladsheim is no longer used as a name** (Markus 2026-12-19:
+"change everything to Avola"): commands and units `avola-*`, folders `/usr/share/avola`,
+`/var/lib/avola`, `/etc/avola`, `/boot/grub2/avola`, key `avola.pub`, os-release
+`VARIANT_ID=kde`. Transition, remove once unused: `gladsheim-*` commands are logging stand-ins
+(`journalctl -t avola-old-name`), `avola-migrate.service` moves the old machine folders once at
+boot and leaves links, `gladsheim.pub` + the old theme-signing namespace stay accepted, hidden
+`gladsheim-<app>.desktop` entries keep old dock pins working. History docs keep the old name.
+Maps: project docs `claude/name-change-avola-os.md`, `claude/avola-rename-everything-handover.md`.
 
 **Claude CLI in the VM: read `docs/claude-cli-handover.md`** (message from the shell chat).
 
@@ -33,9 +37,9 @@ small changes queued to ride along with the next build.
 - Release channels: CI only ever pushes `dev`; `testing`/`stable`/`latest`
   only through promote.yml. The ISO installs `:stable`. os-release:
   `ID=avola`, `ID_LIKE=fedora`, **keep `VERSION_ID=45`** (dnf, repos, toolbox);
-  version tags stay `45.YYYYMMDD`, people read "Avola OS Gladsheim 26.12.18 alpha".
+  version tags stay `45.YYYYMMDD`, people read "Avola OS KDE 26.12.19 alpha".
 - Licences: nothing that may not be redistributed goes into the image
-  (Claude Desktop, VS Code → `source: menu`, installed by `gladsheim-app`);
+  (Claude Desktop, VS Code → `source: menu`, installed by `avola-app`);
   no libdvdcss; never recolour brand logos. See lessons-learned "Licences".
 
 ## How the repo works

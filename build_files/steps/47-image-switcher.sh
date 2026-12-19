@@ -2,7 +2,7 @@
 # Bootc Image Switcher (Markus-Peter/Linux-Apps) – opened by the boot table widget.
 # Built in the Containerfile's "linuxapps" stage (build_files/linux-apps.sh); here only
 # the installed files are copied and the build's config is written:
-#   registry = our own (ghcr.io/<vendor>), images = every Gladsheim spin (spins/*.md, all
+#   registry = our own (ghcr.io/<vendor>), images = every Avola OS KDE spin (spins/*.md, all
 #   Fedora-based, so the same base), names = the spin notes' titles.
 # Every change in the app goes through pkexec + polkit auth_admin (password every time).
 set -xeuo pipefail
@@ -17,7 +17,7 @@ chmod 0644 /usr/libexec/bootc-image-switcher/bis_common.py \
 CONF=/usr/share/bootc-image-switcher/config.toml
 mkdir -p "$(dirname "${CONF}")"
 {
-    echo "# Written by Gladsheim's build (47-image-switcher.sh) – a local override goes to"
+    echo "# Written by Avola OS KDE's build (47-image-switcher.sh) – a local override goes to"
     echo "# /etc/bootc-image-switcher/config.toml"
     echo "registry = \"ghcr.io/${IMAGE_VENDOR,,}\""
     echo 'base     = "fedora"'

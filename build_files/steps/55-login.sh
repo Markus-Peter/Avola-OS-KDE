@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Login screen: SDDM (Wayland) with KDE's own Breeze login theme – clean KDE
-# while the Gladsheim applets are finished (Markus, 2026-12-15: the Runes theme,
+# while the Avola applets are finished (Markus, 2026-12-15: the Runes theme,
 # the colour palettes and the logo are out of the image for now; they stay on
 # GitHub). SDDM instead of Fedora's Plasma Login Manager (Markus's choice,
 # 2026-12-08). A theme that doesn't load FAILS the build.
@@ -20,7 +20,7 @@ dnf5 -y install --setopt=install_weak_deps=False sddm-wayland-plasma \
     || echo "sddm-wayland-plasma not available – writing the Wayland setting ourselves"
 if ! grep -rqs '^DisplayServer=wayland' /usr/lib/sddm/sddm.conf.d /etc/sddm.conf.d; then
     install -d /etc/sddm.conf.d
-    cat > /etc/sddm.conf.d/10-gladsheim-wayland.conf <<'EOF'
+    cat > /etc/sddm.conf.d/10-avola-wayland.conf <<'EOF'
 # The greeter runs on KWin (Wayland) – Kinoite has no X server.
 [General]
 DisplayServer=wayland
@@ -48,7 +48,7 @@ fc-list : family > /tmp/font-families.txt   # no early-exit pipe (pipefail would
 grep -q 'Adwaita Sans' /tmp/font-families.txt
 rm -f /tmp/font-families.txt
 LOGIN_THEME=avola
-# No Gladsheim lock-screen backdrop or user picture any more – KDE's own
+# No Avola lock-screen backdrop or user picture any more – KDE's own
 rm -f /etc/xdg/kscreenlockerrc
 
 # --- Load test: SDDM's greeter in test mode, without a screen ---------------------
@@ -83,7 +83,7 @@ load_test "${THEME}"
 
 # --- Activate ----------------------------------------------------------------------
 install -d /etc/sddm.conf.d
-cat > /etc/sddm.conf.d/20-gladsheim-theme.conf <<EOF
+cat > /etc/sddm.conf.d/20-avola-theme.conf <<EOF
 [Theme]
 Current=${LOGIN_THEME}
 EOF
@@ -93,10 +93,10 @@ fi
 # Plasma (Wayland) preselected at the first login; SDDM remembers the choice after
 SESSION=/usr/share/wayland-sessions/plasma.desktop
 test -f "${SESSION}"
-install -d /usr/share/gladsheim
-printf '[Last]\nSession=%s\n' "${SESSION}" > /usr/share/gladsheim/sddm-state.conf
-echo 'C /var/lib/sddm/state.conf 0600 sddm sddm - /usr/share/gladsheim/sddm-state.conf' \
-    > /usr/lib/tmpfiles.d/gladsheim-sddm.conf
+install -d /usr/share/avola
+printf '[Last]\nSession=%s\n' "${SESSION}" > /usr/share/avola/sddm-state.conf
+echo 'C /var/lib/sddm/state.conf 0600 sddm sddm - /usr/share/avola/sddm-state.conf' \
+    > /usr/lib/tmpfiles.d/avola-sddm.conf
 # --- No plasma-setup on installed systems --------------------------------------------
 # Fedora 45 enables KDE's first-run assistant (plasma-setup.service): it makes
 # SDDM log in as the user "plasma-setup" to create the first user. On systems
@@ -116,12 +116,12 @@ fi
 rm -rf /tmp/sddm-test-runtime /tmp/sddm-test.log
 echo "Login theme '${LOGIN_THEME}' activated"
 
-# --- Login screens from downloaded themes (gladsheim-theme-system, admin password) --------
-# They live in /var/lib/gladsheim/sddm-themes (SDDM ThemeDir). SELinux: label that folder like
+# --- Login screens from downloaded themes (avola-theme-system, admin password) --------
+# They live in /var/lib/avola/sddm-themes (SDDM ThemeDir). SELinux: label that folder like
 # SDDM's own theme folder, so the greeter may read it (the helper runs restorecon after copying).
 command -v semanage >/dev/null || dnf5 -y install --setopt=install_weak_deps=False policycoreutils-python-utils
-semanage fcontext -a -e /usr/share/sddm/themes /var/lib/gladsheim/sddm-themes
+semanage fcontext -a -e /usr/share/sddm/themes /var/lib/avola/sddm-themes
 want=$(matchpathcon -n /usr/share/sddm/themes/x | cut -d: -f3)
-got=$(matchpathcon -n /var/lib/gladsheim/sddm-themes/x | cut -d: -f3)
+got=$(matchpathcon -n /var/lib/avola/sddm-themes/x | cut -d: -f3)
 echo "SELinux type: sddm themes ${want}, downloaded login themes ${got}"
 [[ ${got} == "${want}" ]] || { echo "::error::downloaded login themes would get ${got}, not ${want}"; exit 1; }
