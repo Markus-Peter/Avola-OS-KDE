@@ -15,6 +15,26 @@ set -euxo pipefail
 dnf5 -y install --setopt=install_weak_deps=False dolphin ffmpegthumbs kdegraphics-thumbnailers
 rpm -q dolphin ffmpegthumbs kdegraphics-thumbnailers
 
+# --- Dropbox in both file managers (apps/Dropbox.md, Markus 2026-12-19) ----------------------
+# The packages come from the app list (10-packages.sh). Dolphin: its Dropbox plugin is switched
+# on through Dolphin's own setting (KDE first): [VersionControl] enabledPlugins in dolphinrc,
+# default for every user from /etc/xdg (a user's own choice in Dolphin wins). Git stays on too.
+if rpm -q dolphin-plugins >/dev/null 2>&1; then
+    find /usr/lib64/qt6/plugins -name 'fileviewdropboxplugin.so' > /tmp/dropbox-plugin.txt
+    grep -q . /tmp/dropbox-plugin.txt || { echo "::error::dolphin-plugins has no Dropbox plugin"; exit 1; }
+    cat /tmp/dropbox-plugin.txt; rm -f /tmp/dropbox-plugin.txt
+    kwriteconfig6 --file /etc/xdg/dolphinrc --group VersionControl --key enabledPlugins "Dropbox,Git"
+    [[ $(kreadconfig6 --file /etc/xdg/dolphinrc --group VersionControl --key enabledPlugins) == "Dropbox,Git" ]]
+fi
+if rpm -q nautilus-dropbox >/dev/null 2>&1; then
+    rpm -q dropbox
+    find /usr/lib64/nautilus/extensions-4 -name '*dropbox*.so' > /tmp/dropbox-ext.txt
+    grep -q . /tmp/dropbox-ext.txt || { echo "::error::nautilus-dropbox has no Nautilus 4 extension"; exit 1; }
+    cat /tmp/dropbox-ext.txt; rm -f /tmp/dropbox-ext.txt
+    # the Dropbox program is downloaded per user on first start – never part of the image
+    test ! -e /usr/lib64/dropbox-dist && test ! -e /opt/dropbox
+fi
+
 # --- Nautilus and its helpers ---------------------------------------------------------
 dnf5 -y install --setopt=install_weak_deps=False \
     nautilus \

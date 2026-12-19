@@ -81,3 +81,10 @@ and `journalctl -t avola-old-name` stays empty (Markus checks Sun 20 Dec and lat
   (avola-app write-menu + migrate_entries), the old-folder fallbacks in avola-grub-sync,
   avola-app and avola-user-setup, the old marks/folders in avola-grub-sync,
 - `gladsheim-theme` in allowed_signers – only after the themes chat has re-signed every theme.
+
+Queued for the next build (Markus 2026-12-19, local commits, push with the next build):
+- Themes pin `dcd49b6` (Avola rename on the themes side; dist/avola unchanged).
+- **Dropbox** in mini and dx (`apps/Dropbox.md`): RPM Fusion `nautilus-dropbox` + `dropbox`, Fedora
+  `dolphin-plugins` with the Dropbox plugin on by default (`/etc/xdg/dolphinrc`), sidebar entry in
+  Dolphin and Nautilus once `~/Dropbox` exists (avola-user-setup). Not yet seen: RPM Fusion's
+  Fedora 45 build of nautilus-dropbox – the build stops with a clear error if it's missing.

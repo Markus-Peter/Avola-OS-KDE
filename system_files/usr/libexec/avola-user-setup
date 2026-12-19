@@ -53,4 +53,42 @@ while read -r item; do
             ;;
     esac
 done < "${LIST}"
+
+# Dropbox (apps/Dropbox.md): once the user has signed in and ~/Dropbox exists, put it in the
+# sidebars of Dolphin (KDE's places file) and Nautilus (GTK bookmarks) – once; removing it there
+# later is the user's choice and stays.
+if [[ -d ${HOME}/Dropbox && ! -f ${STATE}/dropbox-places.done ]] && command -v dropbox >/dev/null; then
+    url="file://${HOME}/Dropbox"
+    gtk=${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/bookmarks
+    mkdir -p "$(dirname "${gtk}")"
+    grep -qs "^${url}\( \|$\)" "${gtk}" || echo "${url} Dropbox" >> "${gtk}"
+    places=${XDG_DATA_HOME:-$HOME/.local/share}/user-places.xbel
+    # Dolphin writes this file at its first start; without it, try again at the next login
+    if [[ -f ${places} ]] && python3 -I - "${places}" "${url}" <<'PY'
+import os, sys, xml.etree.ElementTree as ET
+path, url = sys.argv[1], sys.argv[2]
+ns = dict(v for _, v in ET.iterparse(path, events=["start-ns"]))   # keep every prefix as it is
+ns.setdefault("bookmark", "http://www.freedesktop.org/standards/desktop-bookmarks")
+for prefix, uri in ns.items():
+    ET.register_namespace(prefix, uri)
+tree = ET.parse(path)
+root = tree.getroot()
+if not any(b.get("href") == url for b in root.iter("bookmark")):
+    b = ET.SubElement(root, "bookmark", href=url)
+    ET.SubElement(b, "title").text = "Dropbox"
+    meta = ET.SubElement(ET.SubElement(b, "info"), "metadata", owner="http://freedesktop.org")
+    ET.SubElement(meta, "{%s}icon" % ns["bookmark"], name="dropbox")
+    body = ET.tostring(root, encoding="unicode")
+    for prefix, uri in ns.items():      # ElementTree drops declarations it doesn't use – keep them
+        decl = 'xmlns:%s="%s"' % (prefix, uri)
+        if decl not in body:
+            body = body.replace("<xbel", "<xbel " + decl, 1)
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xbel>\n' + body + "\n")
+    os.replace(path + ".new", path)
+PY
+    then
+        date > "${STATE}/dropbox-places.done"
+    fi
+fi
 exit 0
