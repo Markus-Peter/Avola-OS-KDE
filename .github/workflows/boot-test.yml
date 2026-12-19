@@ -92,7 +92,7 @@ jobs:
           echo "--- critical chain to graphical.target"
           systemd-analyze critical-chain --no-pager graphical.target 2>&1 | head -30
           echo "=== Avola OS services"
-          for u in display-manager sddm plasmalogin avola-migrate avola-grub-sync avola-flathub tccd bootloader-update \
+          for u in display-manager sddm plasmalogin avola-migrate avola-fstab-reload avola-grub-sync avola-flathub tccd bootloader-update \
                    rpm-ostreed-automatic.timer NetworkManager-wait-online systemd-remount-fs \
                    avola-gpu-memory avola-groups tailscaled virtqemud.socket; do
             echo "$u: $(systemctl is-enabled $u 2>&1) / $(systemctl is-active $u 2>&1)"

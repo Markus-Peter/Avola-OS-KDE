@@ -88,3 +88,6 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
   `dolphin-plugins` with the Dropbox plugin on by default (`/etc/xdg/dolphinrc`), sidebar entry in
   Dolphin and Nautilus once `~/Dropbox` exists (avola-user-setup). Not yet seen: RPM Fusion's
   Fedora 45 build of nautilus-dropbox – the build stops with a clear error if it's missing.
+- (pushed [skip ci], 2026-12-19 21:40) shell `9de21f4` (tiling off fix, image dot ≤ 1 h old),
+  Linux-Apps `35bbf08` (switcher checks itself on open + every 30 min, banner names the version),
+  `avola-fstab-reload.service` (all spins). VM checks 6d–6f in `claude/avola-settings-v1-build-handover.md`.

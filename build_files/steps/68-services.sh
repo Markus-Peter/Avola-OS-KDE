@@ -35,3 +35,9 @@ if rpm -q libvirt-daemon >/dev/null 2>&1 || rpm -q libvirt >/dev/null 2>&1; then
 else
     systemctl disable avola-groups.service 2>/dev/null || true
 fi
+
+# --- fstab reread after Fedora Atomic's boot-time edit (all spins, Markus 2026-12-19) ---------
+# Stops util-linux's "(hint) your fstab has been modified" (e.g. during bootc upgrade).
+test -f /usr/lib/systemd/system/avola-fstab-reload.service
+systemctl enable avola-fstab-reload.service
+[[ $(systemctl is-enabled avola-fstab-reload.service) == enabled ]]

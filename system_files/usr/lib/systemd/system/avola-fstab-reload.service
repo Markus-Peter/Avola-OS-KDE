@@ -1,0 +1,14 @@
+# Fedora Atomic rewrites /etc/fstab during boot (bootc-fstab-edit.service adds "ro" for /) after
+# systemd has read it. util-linux then prints "(hint) your fstab has been modified, but systemd still
+# uses the old version" on every mount – e.g. during `bootc upgrade` (Markus 2026-12-19). This lets
+# systemd reread fstab late in the boot, only when it really is newer than systemd's last load.
+[Unit]
+Description=Avola OS: let systemd reread /etc/fstab after it was changed during boot
+After=multi-user.target bootc-fstab-edit.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sh -c 'if [ /etc/fstab -nt /run/systemd/systemd-units-load ]; then systemctl daemon-reload; fi'
+
+[Install]
+WantedBy=multi-user.target
