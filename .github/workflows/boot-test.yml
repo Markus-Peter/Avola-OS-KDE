@@ -105,7 +105,7 @@ jobs:
           echo "--- bootloader-update log"
           journalctl -b -u bootloader-update --no-pager -o cat 2>&1 | tail -6
           echo "--- user units enabled globally"
-          systemctl --global is-enabled gladsheim-user-setup.service gladsheim-app-update.timer gladsheim-theme-apps.path 2>&1 | tr '\n' ' '; echo
+          systemctl --global is-enabled gladsheim-user-setup.service gladsheim-app-update.timer avola-theme-apps.path 2>&1 | tr '\n' ' '; echo
           ls /usr/lib/systemd/user/plasma-workspace.target.wants/ 2>&1
           echo "=== who is logged in (CI has no user of its own)"
           loginctl list-sessions --no-pager 2>&1

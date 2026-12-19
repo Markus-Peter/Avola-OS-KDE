@@ -1,10 +1,12 @@
 #!/usr/bin/bash
-# The Gladsheim look: the KDE shell (Markus-Peter/Gladsheim-KDE-shell, at the
+# The Avola look: the KDE shell (Markus-Peter/Avola-OS-KDE-Shell, at the
 # commit pinned in versions.env) plus the defaults every new user starts with.
 # Clean KDE for now (Markus 2026-12-15): KDE's Breeze colours and styles; the
 # Runes theme, the colour palettes and the logo are out of the image while the
 # applets are finished – they stay in Markus-Peter/themes for later. Kept: the
-# halo around the dock icons (the shell's "gladsheim" Plasma style).
+# halo around the dock icons (the shell's "avola" Plasma style). Avola rename (Markus
+# 2026-12-19): the shell's commands are avola-* (gladsheim-* stay as logging stand-ins for now),
+# its widgets org.avola.*, its files under /usr/share/avola (shell docs/avola-rename.md).
 set -euxo pipefail
 
 # shellcheck source=../versions.env
@@ -24,10 +26,10 @@ fetch "${THEMES_REPO}" "${THEMES_COMMIT}" /tmp/themes
 bash /tmp/kde-shell/install.sh /
 
 # --- colour-maker (from the themes repo – no theme, only the program) ----------------
-# gladsheim-colours calls it for downloaded themes with colour presets (Supernova).
-install -d /usr/share/gladsheim/colour-maker
-cp -a /tmp/themes/kde-themery/colour-maker/. /usr/share/gladsheim/colour-maker/
-find /usr/share/gladsheim/colour-maker -name '__pycache__' -prune -exec rm -rf {} +
+# avola-colours calls it for downloaded themes with colour presets (Supernova).
+install -d /usr/share/avola/colour-maker
+cp -a /tmp/themes/kde-themery/colour-maker/. /usr/share/avola/colour-maker/
+find /usr/share/avola/colour-maker -name '__pycache__' -prune -exec rm -rf {} +
 # it must run with the image's Python, standard library only, and answer with one JSON line
 python3 - <<'PY'
 import json, os, subprocess, tempfile
@@ -37,7 +39,7 @@ job = {"theme": "supernova", "preset": "ember", "name": "Ember", "own": False, "
        "ids": {"colorscheme": "SupernovaEmberDark", "aurorae": "supernova-ember-dark",
                "kvantum": "supernova-ember-dark", "plasma": "supernova"}}
 open(os.path.join(d, "job.json"), "w").write(json.dumps(job))
-r = subprocess.run(["python3", "-I", "/usr/share/gladsheim/colour-maker/colour_maker.py",
+r = subprocess.run(["python3", "-I", "/usr/share/avola/colour-maker/colour_maker.py",
                     "--input", os.path.join(d, "job.json"), "--out", os.path.join(d, "out")],
                    capture_output=True, text=True, check=True)
 res = json.loads(r.stdout.strip().splitlines()[-1])
@@ -69,12 +71,12 @@ for w in "${AVOLA_WALLPAPERS[@]}"; do
     ls "/usr/share/wallpapers/${w}/contents/images/"*.jpg "/usr/share/wallpapers/${w}/contents/images_dark/"*.jpg >/dev/null
 done
 # The shell's theme ◀ ▶ order for the image's wallpapers (the themes repo ships it; copied as is)
-install -d /usr/share/gladsheim
-install -m 0644 "${A}/image-wallpapers" /usr/share/gladsheim/image-wallpapers
+install -d /usr/share/avola
+install -m 0644 "${A}/image-wallpapers" /usr/share/avola/image-wallpapers
 while read -r w; do
     [[ -z ${w} || ${w} == \#* ]] && continue
     test -f "/usr/share/wallpapers/${w}/metadata.json" || { echo "::error::image-wallpapers names ${w}, which isn't installed"; exit 1; }
-done < /usr/share/gladsheim/image-wallpapers
+done < /usr/share/avola/image-wallpapers
 chmod -R u=rwX,go=rX /usr/share/avola /usr/share/grub/themes/avola /usr/share/plymouth/themes/avola \
     /usr/share/sddm/themes/avola /usr/share/wallpapers/avola-*
 # Fedora's signed GRUB reads baseline JPEG only – the theme must not need anything else
@@ -96,35 +98,40 @@ for d in /usr/share/plasma/look-and-feel/*/contents/defaults; do
 done
 
 rm -rf /tmp/themes
-for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-buttons \
-         /usr/libexec/gladsheim-theme-apps /usr/lib/systemd/user/gladsheim-theme-apps.path \
-         /usr/libexec/gladsheim-clip-to-jdownloader \
-         /usr/lib/systemd/user/plasma-workspace.target.wants/gladsheim-clip-to-jdownloader.service \
-         /usr/bin/gladsheim-caffeine /usr/bin/gladsheim-remind /usr/bin/gladsheim-tiling \
-         /usr/bin/gladsheim-power /usr/share/plasma/plasmoids/org.gladsheim.settings/contents/ui/MenuButton.qml \
-         /usr/libexec/gladsheim-first-look /usr/share/gladsheim/layouts/top.js \
-         /usr/share/gladsheim/layouts/bottom.js /etc/xdg/autostart/gladsheim-first-look.desktop \
-         /usr/share/plasma/plasmoids/org.gladsheim.center/metadata.json \
-         /usr/bin/gladsheim-look /usr/share/plasma/wallpapers/org.gladsheim.desktop/metadata.json \
-         /usr/libexec/gladsheim-claude-tab /usr/share/applications/gladsheim-claude-cli.desktop \
-         /usr/share/plasma/plasmoids/org.gladsheim.settings/contents/ui/Panel.qml \
-         /usr/bin/gladsheim-wallpaper /usr/libexec/gladsheim-system-look \
-         /usr/share/plasma/plasmoids/org.gladsheim.meters/contents/ui/Panel.qml \
-         /usr/share/plasma/desktoptheme/gladsheim/widgets/tasks.svg /etc/xdg/plasmarc \
-         /usr/bin/gladsheim-colours /usr/bin/gladsheim-sounds /usr/bin/gladsheim-folder-icons \
-         /usr/libexec/gladsheim-folder-icons /usr/lib/systemd/user/gladsheim-folder-icons.service \
-         /usr/share/plasma/plasmoids/org.gladsheim.settings/contents/ui/ThemeBox.qml \
-         /usr/bin/gladsheim-themes /usr/libexec/gladsheim-theme-system \
-         /usr/share/plasma/plasmoids/org.gladsheim.settings/contents/ui/DownloadsBox.qml \
-         /usr/share/plasma/plasmoids/org.gladsheim.boottable/metadata.json /usr/bin/gladsheim-boottable \
-         /usr/share/plasma/plasmoids/org.gladsheim.terminaltable/metadata.json /usr/bin/gladsheim-terminal \
-         /usr/share/plasma/plasmoids/org.gladsheim.center/contents/ui/WorldClockBlock.qml \
-         /usr/share/plasma/plasmoids/org.gladsheim.center/contents/config/main.xml; do
+for f in /usr/bin/avola-theme /usr/bin/avola-layout /usr/bin/avola-buttons \
+         /usr/libexec/avola-theme-apps /usr/lib/systemd/user/avola-theme-apps.path \
+         /usr/libexec/avola-clip-to-jdownloader \
+         /usr/lib/systemd/user/plasma-workspace.target.wants/avola-clip-to-jdownloader.service \
+         /usr/bin/avola-caffeine /usr/bin/avola-remind /usr/bin/avola-tiling \
+         /usr/bin/avola-power /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/MenuButton.qml \
+         /usr/libexec/avola-first-look /usr/share/avola/layouts/top.js \
+         /usr/share/avola/layouts/bottom.js /etc/xdg/autostart/avola-first-look.desktop \
+         /usr/share/plasma/plasmoids/org.avola.center/metadata.json \
+         /usr/bin/avola-look /usr/share/plasma/wallpapers/org.avola.desktop/metadata.json \
+         /usr/libexec/avola-claude-tab /usr/share/applications/avola-claude-cli.desktop \
+         /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/Panel.qml \
+         /usr/bin/avola-wallpaper /usr/libexec/avola-system-look \
+         /usr/share/plasma/plasmoids/org.avola.meters/contents/ui/Panel.qml \
+         /usr/share/plasma/desktoptheme/avola/widgets/tasks.svg /etc/xdg/plasmarc \
+         /usr/bin/avola-colours /usr/bin/avola-sounds /usr/bin/avola-folder-icons \
+         /usr/libexec/avola-folder-icons /usr/lib/systemd/user/avola-folder-icons.service \
+         /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/ThemeBox.qml \
+         /usr/bin/avola-themes /usr/libexec/avola-theme-system \
+         /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/DownloadsBox.qml \
+         /usr/share/plasma/plasmoids/org.avola.boottable/metadata.json /usr/bin/avola-boottable \
+         /usr/share/plasma/plasmoids/org.avola.terminaltable/metadata.json /usr/bin/avola-terminal \
+         /usr/share/plasma/plasmoids/org.avola.center/contents/ui/WorldClockBlock.qml \
+         /usr/share/plasma/plasmoids/org.avola.center/contents/config/main.xml \
+         /usr/libexec/avola-rename-migrate /etc/xdg/plasma-workspace/env/avola-rename.sh \
+         /usr/bin/avola-dock /usr/bin/gladsheim-dock /usr/libexec/gladsheim-system-look; do
     test -e "${f}"
 done
+# The old names are stand-ins that run the new command (shell install.sh, Avola rename)
+grep -q 'exec /usr/bin/avola-dock' /usr/bin/gladsheim-dock
+test ! -e /usr/share/plasma/plasmoids/org.gladsheim.center
 # Kvantum – the app-controls engine for downloaded themes (Supernova's Glow style; Markus
 # 2026-12-15: back in). Only the engine: KDE's Breeze stays the app style until a theme
-# switches it (gladsheim-colours). Fedora may split the Qt 6 plugin out → kvantum-qt6.
+# switches it (avola-colours). Fedora may split the Qt 6 plugin out → kvantum-qt6.
 dnf5 -y install --setopt=install_weak_deps=False kvantum
 command -v kvantummanager
 find /usr/lib64/qt6/plugins/styles -name '*kvantum*' > /tmp/kv.txt
@@ -139,22 +146,22 @@ fi
 rm -f /tmp/kv.txt
 
 # Default Plasma style: Breeze + the dock-icon halo; splash after login: KDE's own
-grep -qx 'name=gladsheim' /etc/xdg/plasmarc
+grep -qx 'name=avola' /etc/xdg/plasmarc
 test ! -e /usr/share/plasma/look-and-feel/org.gladsheim.splash
 test ! -e /etc/xdg/ksplashrc
-test ! -e /usr/share/gladsheim/themes   # no colour palettes → gladsheim-theme uses Breeze
-# Background "Bing of the day" (Gladsheim Settings) is KDE's Picture of the Day wallpaper
+test ! -e /usr/share/avola/themes   # no colour palettes → avola-theme uses Breeze
+# Background "Bing of the day" (Avola settings) is KDE's Picture of the Day wallpaper
 if [[ ! -d /usr/share/plasma/wallpapers/org.kde.potd ]]; then
     dnf5 -y install --setopt=install_weak_deps=False kdeplasma-addons
 fi
 test -d /usr/share/plasma/wallpapers/org.kde.potd
-# Gladsheim Meters read KDE's sensor service through its QML module
+# Avola Meters read KDE's sensor service through its QML module
 if ! find /usr/lib64/qt6/qml/org/kde/ksysguard/sensors -name qmldir 2>/dev/null | grep -q .; then
     dnf5 -y install --setopt=install_weak_deps=False libksysguard
 fi
 find /usr/lib64/qt6/qml/org/kde/ksysguard/sensors -name qmldir | grep -q .
 command -v ksystemstats || test -x /usr/libexec/ksystemstats || find /usr -name 'ksystemstats*' -type f | grep -q .
-# Gladsheim Settings asks for the admin password through pkexec (polkit)
+# Avola settings asks for the admin password through pkexec (polkit)
 command -v pkexec
 
 
@@ -189,11 +196,11 @@ if grep -lE 'property (real|int) timeout: 30$' "${LOGOUT[@]}"; then
 fi
 
 # --- Firefox: allow a colour file (for when colour themes come back), Firefox's own start page
-# Firefox ignores the KDE colours; gladsheim-theme (KDE shell) writes the
+# Firefox ignores the KDE colours; avola-theme (KDE shell) writes the
 # palette into userChrome.css/userContent.css of each profile, which Firefox
 # only reads with this pref. Home page: Firefox Home instead of Fedora's start
 # page ("based on Fedora", not Fedora). Both only defaults – users can change.
-# (python3: also needed at run time by gladsheim-theme-apps)
+# (python3: also needed at run time by avola-theme-apps)
 dnf5 -y install --setopt=install_weak_deps=False python3
 if rpm -q firefox >/dev/null 2>&1; then
     install -d /etc/firefox/policies
@@ -229,7 +236,7 @@ fi
 # --- Kröhnkite: automatic tiling, off until switched on ---------------------------
 # Built in the Containerfile's "krohnkite" stage (pinned commit, see
 # build_files/krohnkite.sh); the Center widget's tiling toggle and
-# gladsheim-tiling switch it on and off.
+# avola-tiling switch it on and off.
 test -f /krohnkite/krohnkite/metadata.json
 rm -rf /usr/share/kwin/scripts/krohnkite
 install -d /usr/share/kwin/scripts
@@ -238,7 +245,7 @@ chmod -R u=rwX,go=rX /usr/share/kwin/scripts/krohnkite
 test -f /usr/share/kwin/scripts/krohnkite/contents/code/script.js
 
 # --- Defaults for every user ---------------------------------------------------------
-# Colours: KDE's own Breeze (no Gladsheim kdeglobals any more)
+# Colours: KDE's own Breeze (no kdeglobals of our own any more)
 rm -f /etc/xdg/kdeglobals
 
 # Window buttons right (Windows style), 4 workspaces in a row
@@ -252,19 +259,20 @@ Number=4
 Rows=1
 EOF
 
-# Konsole: the Gladsheim profile (used by the terminal table) in KDE's Breeze colours
+# Konsole: the Avola profile (used by the terminal table) in KDE's Breeze colours
 install -d /usr/share/konsole
-cat > /usr/share/konsole/Gladsheim.profile <<EOF
+rm -f /usr/share/konsole/Gladsheim.profile   # name before the Avola rename
+cat > /usr/share/konsole/Avola.profile <<EOF
 [Appearance]
 ColorScheme=Breeze
 
 [General]
-Name=Gladsheim
+Name=Avola
 Parent=FALLBACK/
 EOF
-printf '[Desktop Entry]\nDefaultProfile=Gladsheim.profile\n' > /etc/xdg/konsolerc
+printf '[Desktop Entry]\nDefaultProfile=Avola.profile\n' > /etc/xdg/konsolerc
 
 # What went into the image
-install -d /usr/share/gladsheim
-echo "kde-shell ${KDE_SHELL_COMMIT}" > /usr/share/gladsheim/look-versions
+install -d /usr/share/avola
+echo "kde-shell ${KDE_SHELL_COMMIT}" > /usr/share/avola/look-versions
 rm -rf /tmp/kde-shell
