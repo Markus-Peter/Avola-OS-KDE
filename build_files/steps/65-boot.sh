@@ -98,7 +98,10 @@ for f in custom.cfg avola/theme.txt avola/theme-sb.txt avola/logo.jpg avola/term
          avola/avola-regular-30.pf2 avola/avola-bold-30.pf2 avola/avola-regular-20.pf2; do
     test -s "${T}/grub2/${f}"
 done
-for f in logo terminal_box_c; do
+# Secure Boot: the themes repo's designed theme-sb.txt is used as shipped (with its two pictures)
+cmp -s /usr/share/grub/themes/avola/theme-sb.txt "${T}/grub2/avola/theme-sb.txt"
+grep -q 'logo-sb.jpg' "${T}/grub2/avola/theme-sb.txt"
+for f in logo terminal_box_c logo-sb hint-sb; do
     file "${T}/grub2/avola/${f}.jpg" > "${T}/file.txt"
     grep -F 'baseline' "${T}/file.txt"
 done

@@ -77,8 +77,10 @@ if [[ -z ${btheme} && -f ${AVOLA}/theme.txt && -f ${SRC}/grub/fonts/avola-regula
     cp -r "${AVOLA}/." "${work}/avola/"
     cp "${SRC}"/grub/fonts/avola-*.pf2 "${work}/avola/"
     # Secure Boot: signed GRUB refuses unsigned fonts and only has its built-in 8x16 one.
-    # The same layout without font names, smaller rows, at 1024x768 (the firmware scales it).
-    sed -E -e '/^[a-z-]+-font:/d' -e '/^ *(item_font|selected_item_font|font) *=/d' \
+    # The themes repo ships a designed theme-sb.txt for it (built-in font for entries and countdown,
+    # the fixed text as pictures, 1024x768 – cc03841); it came along with the folder above. Only if a
+    # theme has none: the same layout without font names, smaller rows, at 1024x768.
+    [[ -f ${work}/avola/theme-sb.txt ]] || sed -E -e '/^[a-z-]+-font:/d' -e '/^ *(item_font|selected_item_font|font) *=/d' \
         -e 's/^( *item_height *= *)[0-9]+$/\128/' -e 's/^( *item_spacing *= *)[0-9]+$/\14/' \
         -e 's/^( *height *= *)264$/\1200/' \
         "${work}/avola/theme.txt" > "${work}/avola/theme-sb.txt"

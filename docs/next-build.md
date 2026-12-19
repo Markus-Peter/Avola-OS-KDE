@@ -100,7 +100,9 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
     `/usr/share/konsole/Avola{Dark,Light}.colorscheme` (the old "no palettes" check now allows exactly these).
   - The image sets no colour scheme / accent for new users itself (no /etc/xdg/kdeglobals) – the shell
     sets AvolaDark + #E6C15A and glow 35/35/20.
-  - Shell pinned: `868c228` (Avola palette by its env files, Avola gold accent, glow 35/35/20, "Use" resets).
+  - Shell pinned: `dab5daf` (was `868c228`: Avola palette by its env files, Avola gold accent, glow
+    35/35/20, "Use" resets; plus `34cd4f1` lock screen = desktop background, splash after login
+    avola-afterlogin, install.sh no longer touches /etc/xdg/ksplashrc; `dab5daf` colour-maker 3 radius).
   - VM check: "Use" on Avola → dark surfaces + gold, soft gold glow around bar and dock; light →
     light surfaces, accent #B08A1E.
 - **Splash after login + lock-screen wallpaper** (Markus 2026-12-19, project doc
@@ -113,3 +115,10 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
     it used to delete this file). The shell keeps it in step with the desktop wallpaper later.
   - VM check: after login the Avola splash (logo, tagline, gold line); Meta+L → Arches + gold accent;
     once the shell part is in, ◀ ▶ changes the lock screen too.
+- **Colour-maker 3 + Secure Boot boot menu** (themes chat, `claude/avola-colourmaker3-handover.md`) –
+  local commit, NOT pushed: themes pin `cc03841` (includes `4a19b7f`, `8291280`): colour-maker 3 (glow as
+  light bleeding for downloaded themes, job key `radius`); `avola-grub-sync` now uses the shipped
+  `theme-sb.txt` + `logo-sb.jpg` + `hint-sb.jpg` for Secure Boot (derived one only if a theme has none).
+  VM check with Secure Boot: logo + tagline small and sharp, entries under the Doorway's left edge, chosen
+  one gold, "Starts in N s" + keys hint at the bottom, nothing cut off at 1024x768. Shell VM checks
+  1–6i: `claude/avola-settings-v1-build-handover.md`.
