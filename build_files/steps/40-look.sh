@@ -117,7 +117,10 @@ for f in /usr/bin/avola-theme /usr/bin/avola-layout /usr/bin/avola-buttons \
          /usr/libexec/avola-folder-icons /usr/lib/systemd/user/avola-folder-icons.service \
          /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/ThemeBox.qml \
          /usr/bin/avola-themes /usr/libexec/avola-theme-system \
-         /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/DownloadsBox.qml \
+         /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/ThemeGallery.qml \
+         /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/Sleek.qml \
+         /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/GlowStrip.qml \
+         /usr/bin/avola-applets /usr/bin/avola-glow \
          /usr/share/plasma/plasmoids/org.avola.boottable/metadata.json /usr/bin/avola-boottable \
          /usr/share/plasma/plasmoids/org.avola.terminaltable/metadata.json /usr/bin/avola-terminal \
          /usr/share/plasma/plasmoids/org.avola.center/contents/ui/WorldClockBlock.qml \
