@@ -41,6 +41,7 @@ PROTON=https://repo.protonvpn.com/fedora-${FEDORA_REL}-stable
 PROTON_FPR_45=D3AA11B3B1BFB96DF3CA26A2D59CE240EB3EE0B0     # "Proton Technologies AG (Fedora 45)"
 [[ ${FEDORA_REL} == 45 ]] || { echo "::error::Proton VPN: pin the key fingerprint for Fedora ${FEDORA_REL}"; exit 1; }
 curl -fsSL -o /tmp/protonvpn.asc "${PROTON}/public_key.asc"
+export GNUPGHOME=$(mktemp -d)     # /root doesn't exist during the build; gpg needs a home of its own
 fpr=$(gpg --show-keys --with-colons /tmp/protonvpn.asc | awk -F: '$1 == "fpr" {print $10; exit}')
 echo "Proton VPN key: ${fpr}"
 [[ ${fpr} == "${PROTON_FPR_45}" ]] || { echo "::error::Proton VPN key fingerprint is ${fpr}, expected ${PROTON_FPR_45}"; exit 1; }
@@ -52,6 +53,7 @@ grep -qiE 'digests signatures OK|pgp.*ok' /tmp/protonvpn-release.check \
     || { echo "::error::Proton VPN release package isn't signed with the checked key"; exit 1; }
 dnf5 -y install /tmp/protonvpn-release.rpm
 ls /etc/yum.repos.d/ | grep -i proton
-rm -f /tmp/protonvpn.asc /tmp/protonvpn-release.rpm /tmp/protonvpn-release.check
+rm -rf /tmp/protonvpn.asc /tmp/protonvpn-release.rpm /tmp/protonvpn-release.check "${GNUPGHOME}"
+unset GNUPGHOME
 
 dnf5 -y makecache
