@@ -72,3 +72,7 @@ Later, not for the next build:
   (Markus, 2026-12-12).
 - After every machine runs `avola-os-kde-*`: delete the old `gladsheim-tuxedo-*`
   packages on ghcr.io and the old-name signature rules in 60-system.sh.
+
+Prepared 2026-12-19 (build chat, local, not pushed): the Avola OS start-up look (themes `b0c444c`)
+and the shell with the Avola menu (`8a0ab66`) – see lessons-learned "Avola OS start-up look".
+Waits for Markus's OK; it is a build of its own, not one that rides along.

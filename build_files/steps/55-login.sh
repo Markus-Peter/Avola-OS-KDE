@@ -33,13 +33,19 @@ fi
 grep -rqs '^DisplayServer=wayland' /usr/lib/sddm/sddm.conf.d /etc/sddm.conf.d
 command -v kwin_wayland
 
-# --- Theme: KDE's Breeze login screen ------------------------------------------------
+# --- Theme: the Avola OS login (themes repo dist/avola/sddm, placed by 40-look.sh) --------
+# KDE's Breeze login stays installed (SDDM's fallback, and load-tested below too).
 if [[ ! -f /usr/share/sddm/themes/breeze/Main.qml ]]; then
     dnf5 -y install --setopt=install_weak_deps=False sddm-breeze
 fi
-THEME=/usr/share/sddm/themes/breeze
+test -f /usr/share/sddm/themes/breeze/Main.qml
+THEME=/usr/share/sddm/themes/avola
 test -f "${THEME}/Main.qml"
-LOGIN_THEME=breeze
+grep -qx 'Theme-Id=avola' "${THEME}/metadata.desktop"
+# The login uses the font family "Adwaita Sans" (Fedora's UI font)
+dnf5 -y install --setopt=install_weak_deps=False adwaita-sans-fonts
+fc-list | grep -q 'Adwaita Sans'
+LOGIN_THEME=avola
 # No Gladsheim lock-screen backdrop or user picture any more – KDE's own
 rm -f /etc/xdg/kscreenlockerrc
 
@@ -70,6 +76,7 @@ load_test() { # <theme dir>
     ((rc == 124)) || die "SDDM's greeter stopped on its own in test mode with ${dir} (exit ${rc})"
     echo "Login theme ${dir} loaded in SDDM's test mode without errors"
 }
+load_test /usr/share/sddm/themes/breeze
 load_test "${THEME}"
 
 # --- Activate ----------------------------------------------------------------------

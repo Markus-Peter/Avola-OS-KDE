@@ -556,3 +556,28 @@ before publishing.
   vendor, plus `org.avola.base=fedora` and `org.avola.edition=gladsheim` (the
   switcher's "same base" filter; the `org.gladsheim.base` it once planned was
   never built).
+
+## Avola OS start-up look in the image (2026-12-19)
+
+From the themes repo's `dist/avola/` (pinned `b0c444c`), placed by 40-look.sh: logo set
+(`/usr/share/avola/logo/`), app icon `avola-os` (hicolor PNGs – the shell's launcher uses it only if
+they exist, os-release `LOGO=avola-os` for About/fastfetch), boot menu
+(`/usr/share/grub/themes/avola/`), boot splash, login, four wallpapers and the shell's wallpaper
+order file `/usr/share/gladsheim/image-wallpapers` (copied as is, every id checked).
+
+- **Boot menu:** `gladsheim-grub-sync` order is: downloaded theme → Avola (image) → Runes →
+  classic "X". Fonts "Adwaita Sans Regular 30 / Bold 30 / Regular 20" are made in 65-boot.sh with
+  `grub2-mkfont -n <name>` (the name check reads the .pf2 header). Adwaita Sans ships as one
+  variable font: grub2-mkfont only sees its default weight, so the Bold is a real wght=700 instance
+  cut with fontTools (`fontTools.varLib.instancer`), fallback `grub2-mkfont -b`.
+- **Secure Boot:** signed GRUB refuses unsigned .pf2 files, so the designed fonts never load there.
+  grub-sync writes `theme-sb.txt`: the same layout without font names, 28 px rows, at 1024x768 –
+  GRUB's built-in 8x16 font. Markus's VM uses Secure Boot, so it shows this one.
+- **Boot splash:** `avola` is a Plymouth *script* theme – needs `plymouth-plugin-script`
+  (`script.so` in the initramfs is checked).
+- **Login:** `[Theme] Current=avola`; the greeter load test runs for avola and Breeze (Breeze
+  stays as SDDM's fallback). It uses the font family "Adwaita Sans".
+- **Default wallpaper:** Plasma takes a new user's wallpaper from the global theme's
+  `contents/defaults` `[Wallpaper] Image=`; 40-look.sh sets `avola-arches` in every installed
+  global theme's defaults (KDE's own setting). Existing users keep theirs. To confirm in the VM
+  with a new user.

@@ -1,6 +1,7 @@
 #!/usr/bin/bash
-# Boot look: the GRUB menu (bigger fonts, a placeholder "X" where the logo goes,
-# dark colours, 5 s) and the boot splash (the "X" in white, spinner under it).
+# Boot look: the Avola OS boot menu (themes repo dist/avola/grub, fonts made here,
+# written to /boot by gladsheim-grub-sync; the classic menu with a placeholder "X" stays
+# as fallback) and the Avola OS boot splash (Plymouth script theme).
 # Clean KDE for now (Markus 2026-12-15): the Runes boot menus and splash and the
 # Yggdrasil logo are out of the image; they stay in the themes repo. Taken over
 # from Valhalla-COSMIC's 65-boot.sh; lessons in docs/lessons-learned.md §6.
@@ -23,8 +24,29 @@ G=/usr/share/gladsheim/grub
 install -d "${G}/fonts"
 grub2-mkfont -s 36 -o "${G}/fonts/menu.pf2" /usr/share/fonts/adwaita-sans-fonts/AdwaitaSans-Regular.ttf
 grub2-mkfont -s 26 -o "${G}/fonts/small.pf2" /usr/share/fonts/jetbrains-mono-fonts/JetBrainsMono-Regular.otf
+# Avola OS boot menu (themes repo dist/avola/grub): "Adwaita Sans Regular 30", "… Bold 30",
+# "… Regular 20". Adwaita Sans is one variable font: grub2-mkfont only takes its default
+# (Regular) weight, so the Bold is cut from it as a real 700 instance with fontTools; only
+# if that fails, GRUB's own emboldening of the Regular. -n sets the name GRUB looks for.
+AS=/usr/share/fonts/adwaita-sans-fonts/AdwaitaSans-Regular.ttf
+grub2-mkfont -s 30 -n "Adwaita Sans Regular 30" -o "${G}/fonts/avola-regular-30.pf2" "${AS}"
+grub2-mkfont -s 20 -n "Adwaita Sans Regular 20" -o "${G}/fonts/avola-regular-20.pf2" "${AS}"
+BOLD=""
+if dnf5 -y install --setopt=install_weak_deps=False python3-fonttools \
+    && python3 -m fontTools.varLib.instancer "${AS}" wght=700 -o /tmp/AdwaitaSans-Bold.ttf; then
+    BOLD=/tmp/AdwaitaSans-Bold.ttf
+    grub2-mkfont -s 30 -n "Adwaita Sans Bold 30" -o "${G}/fonts/avola-bold-30.pf2" "${BOLD}"
+    echo "Avola boot menu bold: Adwaita Sans, real weight 700"
+else
+    grub2-mkfont -b -s 30 -n "Adwaita Sans Bold 30" -o "${G}/fonts/avola-bold-30.pf2" "${AS}"
+    echo "::warning::Avola boot menu bold: emboldened Regular (fontTools instance failed)"
+fi
+rm -f /tmp/AdwaitaSans-Bold.ttf
+dnf5 -y remove python3-fonttools >/dev/null 2>&1 || true
 # The theme names the fonts: they must be exactly these
-python3 - "${G}/fonts/menu.pf2" "Adwaita Sans Regular 36" "${G}/fonts/small.pf2" "JetBrains Mono Regular 26" <<'EOF'
+python3 - "${G}/fonts/menu.pf2" "Adwaita Sans Regular 36" "${G}/fonts/small.pf2" "JetBrains Mono Regular 26" \
+    "${G}/fonts/avola-regular-30.pf2" "Adwaita Sans Regular 30" "${G}/fonts/avola-bold-30.pf2" "Adwaita Sans Bold 30" \
+    "${G}/fonts/avola-regular-20.pf2" "Adwaita Sans Regular 20" <<'EOF'
 import sys
 args = sys.argv[1:]
 for path, want in zip(args[::2], args[1::2]):
@@ -37,6 +59,13 @@ for path, want in zip(args[::2], args[1::2]):
 EOF
 grep -q '"Adwaita Sans Regular 36"' "${G}/theme.txt.in"
 grep -q '"JetBrains Mono Regular 26"' "${G}/theme.txt.in"
+# every font the Avola boot menu names must be one of these three
+grep -oE '"Adwaita Sans [A-Za-z]+ [0-9]+"' /usr/share/grub/themes/avola/theme.txt | sort -u | tee /tmp/avola-fonts.txt
+while read -r f; do
+    [[ ${f} =~ ^\"Adwaita\ Sans\ (Regular\ 30|Bold\ 30|Regular\ 20)\"$ ]] \
+        || { echo "::error::the Avola boot menu needs font ${f}, which the image doesn't make"; exit 1; }
+done < /tmp/avola-fonts.txt
+rm -f /tmp/avola-fonts.txt
 chmod 0755 /usr/libexec/gladsheim-grub-sync
 systemctl enable gladsheim-grub-sync.service
 
@@ -44,8 +73,28 @@ systemctl enable gladsheim-grub-sync.service
 # (the classic Gladsheim menu – no Runes boot menus in the image for now)
 T=$(mktemp -d)
 mkdir -p "${T}/grub2"
+# 1) the Avola OS boot menu – what every machine gets
 sed -e "s#^BOOT=/boot/grub2#BOOT=${T}/grub2#" -e "s#^RUNES=.*#RUNES=${T}/no-runes#" \
     /usr/libexec/gladsheim-grub-sync > "${T}/sync"
+bash "${T}/sync"
+grep -q '^# Boot menu: Avola OS' "${T}/grub2/custom.cfg"
+for f in custom.cfg gladsheim/theme.txt gladsheim/theme-sb.txt gladsheim/logo.jpg gladsheim/terminal_box_c.jpg \
+         gladsheim/avola-regular-30.pf2 gladsheim/avola-bold-30.pf2 gladsheim/avola-regular-20.pf2; do
+    test -s "${T}/grub2/${f}"
+done
+for f in logo terminal_box_c; do
+    file "${T}/grub2/gladsheim/${f}.jpg" > "${T}/file.txt"
+    grep -F 'baseline' "${T}/file.txt"
+done
+grep -q 'loadfont $gladsheim/avola-bold-30.pf2' "${T}/grub2/custom.cfg"
+grep -q '^terminal-box: "terminal_box_\*.jpg"$' "${T}/grub2/gladsheim/theme.txt"
+if grep -nE 'font *[=:]' "${T}/grub2/gladsheim/theme-sb.txt"; then
+    echo "::error::the Secure Boot theme names fonts – signed GRUB only has its built-in one"; exit 1
+fi
+grub2-script-check "${T}/grub2/custom.cfg"
+rm -rf "${T}/grub2"/*
+# 2) the classic Gladsheim menu (fallback without the Avola files)
+sed -i -e "s#^AVOLA=.*#AVOLA=${T}/no-avola#" "${T}/sync"
 bash "${T}/sync"
 for f in custom.cfg gladsheim/theme.txt gladsheim/theme-sb.txt gladsheim/logo.jpg gladsheim/select_c.jpg gladsheim/terminal_box_c.jpg gladsheim/menu.pf2 gladsheim/small.pf2; do
     test -s "${T}/grub2/${f}"
@@ -95,25 +144,16 @@ rm -rf /var/lib/gladsheim/themes/buildtest
 rmdir --ignore-fail-on-non-empty /var/lib/gladsheim/themes /var/lib/gladsheim 2>/dev/null || true
 rm -rf "${T}"
 
-# --- Boot splash: the placeholder "X" in white, Fedora's spinner under it ----
-P=/usr/share/plymouth/themes/gladsheim
-SPINNER=/usr/share/plymouth/themes/spinner
-install -d "${P}"
-cp -a "${SPINNER}"/*.png "${P}/"
-sed "s/currentColor/#ffffff/g" "${LOGO}" |
-    magick -background none -density 400 svg:- -resize 240x240 -depth 8 "PNG32:${P}/watermark.png"
-sed -E \
-    -e '/^Name\[/d' \
-    -e 's/^Name=.*/Name=Gladsheim/' \
-    -e 's/^Description=.*/Description=Gladsheim: logo placeholder with a spinner under it/' \
-    -e "s#^ImageDir=.*#ImageDir=${P}#" \
-    -e 's/^VerticalAlignment=.*/VerticalAlignment=.74/' \
-    -e 's/^WatermarkVerticalAlignment=.*/WatermarkVerticalAlignment=.42/' \
-    "${SPINNER}/spinner.plymouth" > "${P}/gladsheim.plymouth"
-grep -qx 'ModuleName=two-step' "${P}/gladsheim.plymouth"
-grep -qx "ImageDir=${P}" "${P}/gladsheim.plymouth"
-plymouth-set-default-theme gladsheim
-test "$(plymouth-set-default-theme)" = gladsheim
+# --- Boot splash: Avola OS (themes repo dist/avola/plymouth, placed by 40-look.sh) --------
+# A Plymouth script theme: the logo with its tagline and a gold line that fills; with disk
+# encryption the password field takes the line's place.
+dnf5 -y install --setopt=install_weak_deps=False plymouth-plugin-script
+P=/usr/share/plymouth/themes/avola
+test -f "${P}/avola.plymouth"
+grep -qx 'ModuleName=script' "${P}/avola.plymouth"
+grep -qx "ScriptFile=${P}/avola.script" "${P}/avola.plymouth"
+plymouth-set-default-theme avola
+test "$(plymouth-set-default-theme)" = avola
 
 # The splash lives in the initramfs: rebuild it (one kernel in the image),
 # with the same arguments the base image used (lsinitrd shows them)
@@ -124,13 +164,15 @@ dracut --reproducible --add ostree --no-hostonly --kver "${KVER}" \
     -f "/usr/lib/modules/${KVER}/initramfs.img"
 chmod 0644 "/usr/lib/modules/${KVER}/initramfs.img"
 lsinitrd "/usr/lib/modules/${KVER}/initramfs.img" > /tmp/initrd-list.txt
-grep -q 'usr/share/plymouth/themes/gladsheim/watermark.png' /tmp/initrd-list.txt
+grep -q 'usr/share/plymouth/themes/avola/avola.script' /tmp/initrd-list.txt
+grep -q 'usr/share/plymouth/themes/avola/logo.png' /tmp/initrd-list.txt
+grep -q 'plymouth/script.so' /tmp/initrd-list.txt
 grep -q 'etc/plymouth/plymouthd.conf' /tmp/initrd-list.txt
 # The TUXEDO modules must still be there after the rebuild
 if [[ ${HARDWARE} == tuxedo ]]; then
     modinfo -k "${KVER}" tuxedo_keyboard >/dev/null
 fi
-echo "boot splash: gladsheim (placeholder) in initramfs for ${KVER}"
+echo "boot splash: avola in initramfs for ${KVER}"
 
 # --- Cleanup (60-system.sh cleaned up before this step ran) -------------------
 dnf5 clean all

@@ -45,13 +45,63 @@ assert res["colorscheme"] == "SupernovaEmberDark", res
 assert os.path.isfile(os.path.join(d, "out/color-schemes/SupernovaEmberDark.colors"))
 print("colour-maker ok:", sorted(res))
 PY
+# --- Avola OS start-up look (themes repo dist/avola/, Markus 2026-12-19) ----------------
+# Logo, app icon, boot menu, boot splash, login and the four Avola wallpapers. Placed here;
+# 55-login.sh activates the login, 65-boot.sh the boot menu fonts and the splash,
+# gladsheim-grub-sync writes the boot menu to /boot.
+A=/tmp/themes/dist/avola
+test -f "${A}/README.md"
+install -d /usr/share/avola/logo
+cp -a "${A}"/logo/*.svg "${A}"/logo/png/*.png /usr/share/avola/logo/
+cp -a "${A}/logo/hicolor/." /usr/share/icons/hicolor/
+test -f /usr/share/icons/hicolor/256x256/apps/avola-os.png
+gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
+install -d /usr/share/grub/themes /usr/share/plymouth/themes /usr/share/sddm/themes
+rm -rf /usr/share/grub/themes/avola /usr/share/plymouth/themes/avola /usr/share/sddm/themes/avola
+cp -a "${A}/grub/avola" /usr/share/grub/themes/avola
+cp -a "${A}/plymouth/avola" /usr/share/plymouth/themes/avola
+cp -a "${A}/sddm/avola" /usr/share/sddm/themes/avola
+AVOLA_WALLPAPERS=(avola-arches avola-thread avola-ripples avola-folded)
+for w in "${AVOLA_WALLPAPERS[@]}"; do
+    rm -rf "/usr/share/wallpapers/${w}"
+    cp -a "${A}/wallpapers/${w}" "/usr/share/wallpapers/${w}"
+    test -f "/usr/share/wallpapers/${w}/metadata.json"
+    ls "/usr/share/wallpapers/${w}/contents/images/"*.jpg "/usr/share/wallpapers/${w}/contents/images_dark/"*.jpg >/dev/null
+done
+# The shell's theme ◀ ▶ order for the image's wallpapers (the themes repo ships it; copied as is)
+install -d /usr/share/gladsheim
+install -m 0644 "${A}/image-wallpapers" /usr/share/gladsheim/image-wallpapers
+while read -r w; do
+    [[ -z ${w} || ${w} == \#* ]] && continue
+    test -f "/usr/share/wallpapers/${w}/metadata.json" || { echo "::error::image-wallpapers names ${w}, which isn't installed"; exit 1; }
+done < /usr/share/gladsheim/image-wallpapers
+chmod -R u=rwX,go=rX /usr/share/avola /usr/share/grub/themes/avola /usr/share/plymouth/themes/avola \
+    /usr/share/sddm/themes/avola /usr/share/wallpapers/avola-*
+# Fedora's signed GRUB reads baseline JPEG only – the theme must not need anything else
+if grep -n '\.png' /usr/share/grub/themes/avola/theme.txt; then
+    echo "::error::the Avola boot menu uses a PNG – Fedora's signed GRUB can't read it"; exit 1
+fi
+
+# Default wallpaper for new users: Avola Arches. Plasma takes it from the active global
+# theme's defaults ([Wallpaper] Image=) – KDE's own setting, set in the image's global theme.
+LNF=$(kreadconfig6 --file /etc/xdg/kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null || true)
+[[ -n ${LNF} ]] || LNF=$(kreadconfig6 --file /usr/share/kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null || true)
+echo "global theme (LookAndFeelPackage): ${LNF:-<KDE default>}"
+for d in /usr/share/plasma/look-and-feel/*/contents/defaults; do
+    [[ -f ${d} ]] || continue
+    pkg=$(basename "$(dirname "$(dirname "${d}")")")
+    kwriteconfig6 --file "${d}" --group Wallpaper --key Image avola-arches
+    echo "${pkg}: default wallpaper $(kreadconfig6 --file "${d}" --group Wallpaper --key Image)"
+    [[ $(kreadconfig6 --file "${d}" --group Wallpaper --key Image) == avola-arches ]]
+done
+
 rm -rf /tmp/themes
 for f in /usr/bin/gladsheim-theme /usr/bin/gladsheim-layout /usr/bin/gladsheim-buttons \
          /usr/libexec/gladsheim-theme-apps /usr/lib/systemd/user/gladsheim-theme-apps.path \
          /usr/libexec/gladsheim-clip-to-jdownloader \
          /usr/lib/systemd/user/plasma-workspace.target.wants/gladsheim-clip-to-jdownloader.service \
          /usr/bin/gladsheim-caffeine /usr/bin/gladsheim-remind /usr/bin/gladsheim-tiling \
-         /usr/bin/gladsheim-power /usr/share/plasma/plasmoids/org.gladsheim.center/contents/ui/PowerBlock.qml \
+         /usr/bin/gladsheim-power /usr/share/plasma/plasmoids/org.gladsheim.settings/contents/ui/MenuButton.qml \
          /usr/libexec/gladsheim-first-look /usr/share/gladsheim/layouts/top.js \
          /usr/share/gladsheim/layouts/bottom.js /etc/xdg/autostart/gladsheim-first-look.desktop \
          /usr/share/plasma/plasmoids/org.gladsheim.center/metadata.json \

@@ -222,7 +222,7 @@ sed -i -E \
     -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Avola OS Gladsheim ${SHOWN} ${MILESTONE}\"/" \
     -e "s/^VERSION=.*/VERSION=\"${SHOWN} ${MILESTONE} (Gladsheim, based on Fedora 45)\"/" \
     -e '/^IMAGE_VERSION=/d' \
-    -e 's/^LOGO=.*/LOGO=gladsheim-logo/' \
+    -e 's/^LOGO=.*/LOGO=avola-os/' \
     -e 's#^HOME_URL=.*#HOME_URL="https://github.com/Markus-Peter/Avola-OS-KDE"#' \
     -e 's#^DOCUMENTATION_URL=.*#DOCUMENTATION_URL="https://github.com/Markus-Peter/Avola-OS-KDE"#' \
     -e 's#^SUPPORT_URL=.*#SUPPORT_URL="https://github.com/Markus-Peter/Avola-OS-KDE/issues"#' \
@@ -246,7 +246,7 @@ grep -qx 'VARIANT_ID=gladsheim' /usr/lib/os-release
 grep -qx "PRETTY_NAME=\"Avola OS Gladsheim ${SHOWN} ${MILESTONE}\"" /usr/lib/os-release
 grep -qx "IMAGE_VERSION=\"${GVERSION}\"" /usr/lib/os-release
 [[ $(grep -c '^ID=' /usr/lib/os-release) == 1 ]]
-grep -q '^LOGO=gladsheim-logo$' /usr/lib/os-release
+grep -qx 'LOGO=avola-os' /usr/lib/os-release
 grep -qx 'DEFAULT_HOSTNAME="avola"' /usr/lib/os-release
 # dnf must still see Fedora 45 (from fedora-release, not from ID)
 rpm -q fedora-release-common
@@ -255,7 +255,7 @@ rpm -q fedora-release-common
 # Fedora 45 (toolbox's own setting, /etc/containers/toolbox.conf)
 mkdir -p /etc/containers
 printf '[general]\ndistro = "fedora"\nrelease = "45"\n' > /etc/containers/toolbox.conf
-test -f /usr/share/icons/hicolor/scalable/apps/gladsheim-logo.svg
+test -f /usr/share/icons/hicolor/256x256/apps/avola-os.png   # the About page's logo (placed by 40-look.sh)
 
 # --- tmpfiles: no rules for /home, /srv, /root (next-build.md, VM 2026-12-16) --------------
 # On image systems they are links into /var, so these rules only print "already exists and
