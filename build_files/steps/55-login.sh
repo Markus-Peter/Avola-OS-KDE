@@ -44,7 +44,9 @@ test -f "${THEME}/Main.qml"
 grep -qx 'Theme-Id=avola' "${THEME}/metadata.desktop"
 # The login uses the font family "Adwaita Sans" (Fedora's UI font)
 dnf5 -y install --setopt=install_weak_deps=False adwaita-sans-fonts
-fc-list | grep -q 'Adwaita Sans'
+fc-list : family > /tmp/font-families.txt   # no early-exit pipe (pipefail would fail on SIGPIPE)
+grep -q 'Adwaita Sans' /tmp/font-families.txt
+rm -f /tmp/font-families.txt
 LOGIN_THEME=avola
 # No Gladsheim lock-screen backdrop or user picture any more – KDE's own
 rm -f /etc/xdg/kscreenlockerrc

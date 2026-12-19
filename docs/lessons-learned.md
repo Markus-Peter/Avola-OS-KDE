@@ -581,3 +581,6 @@ order file `/usr/share/gladsheim/image-wallpapers` (copied as is, every id check
   `contents/defaults` `[Wallpaper] Image=`; 40-look.sh sets `avola-arches` in every installed
   global theme's defaults (KDE's own setting). Existing users keep theirs. To confirm in the VM
   with a new user.
+- `cmd | grep -q` under `set -o pipefail` can fail with exit 141: grep stops at the first match,
+  the writer gets SIGPIPE. Happened with `fc-list | grep -q 'Adwaita Sans'` (fc-list writes a lot).
+  Write to a file first, or use `grep >/dev/null` without -q.
