@@ -25,20 +25,36 @@ install -d "${G}/fonts"
 grub2-mkfont -s 36 -o "${G}/fonts/menu.pf2" /usr/share/fonts/adwaita-sans-fonts/AdwaitaSans-Regular.ttf
 grub2-mkfont -s 26 -o "${G}/fonts/small.pf2" /usr/share/fonts/jetbrains-mono-fonts/JetBrainsMono-Regular.otf
 # Avola OS boot menu (themes repo dist/avola/grub): "Adwaita Sans Regular 30", "… Bold 30",
-# "… Regular 20". Adwaita Sans is one variable font: grub2-mkfont only takes its default
-# (Regular) weight, so the Bold is cut from it as a real 700 instance with fontTools; only
-# if that fails, GRUB's own emboldening of the Regular. -n sets the name GRUB looks for.
+# "… Regular 20". grub2-mkfont names a font "<family> <style> <size>": -n sets only the family,
+# the style comes from the font's Bold flag. Adwaita Sans is one variable font, so grub2-mkfont
+# sees only its default (Regular) weight: the Bold is cut as a real 700 instance with fontTools
+# (other axes pinned to their defaults) and flagged Bold; only if that fails, GRUB's emboldening (-b).
 AS=/usr/share/fonts/adwaita-sans-fonts/AdwaitaSans-Regular.ttf
-grub2-mkfont -s 30 -n "Adwaita Sans Regular 30" -o "${G}/fonts/avola-regular-30.pf2" "${AS}"
-grub2-mkfont -s 20 -n "Adwaita Sans Regular 20" -o "${G}/fonts/avola-regular-20.pf2" "${AS}"
-BOLD=""
+grub2-mkfont -s 30 -n "Adwaita Sans" -o "${G}/fonts/avola-regular-30.pf2" "${AS}"
+grub2-mkfont -s 20 -n "Adwaita Sans" -o "${G}/fonts/avola-regular-20.pf2" "${AS}"
 if dnf5 -y install --setopt=install_weak_deps=False python3-fonttools \
-    && python3 -m fontTools.varLib.instancer "${AS}" wght=700 -o /tmp/AdwaitaSans-Bold.ttf; then
-    BOLD=/tmp/AdwaitaSans-Bold.ttf
-    grub2-mkfont -s 30 -n "Adwaita Sans Bold 30" -o "${G}/fonts/avola-bold-30.pf2" "${BOLD}"
+    && python3 - "${AS}" /tmp/AdwaitaSans-Bold.ttf <<'PY'
+import sys
+from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
+font = TTFont(sys.argv[1])
+axes = {a.axisTag: a.defaultValue for a in font["fvar"].axes} if "fvar" in font else {}
+if "wght" not in axes:
+    sys.exit("no weight axis")
+axes["wght"] = 700
+bold = instancer.instantiateVariableFont(font, axes)
+# Bold flags (FreeType reads fsSelection bit 5 / macStyle bit 0); not "Regular" any more
+bold["OS/2"].fsSelection = (bold["OS/2"].fsSelection | 0x20) & ~0x40
+bold["OS/2"].usWeightClass = 700
+bold["head"].macStyle |= 1
+bold.save(sys.argv[2])
+print("bold instance:", axes)
+PY
+then
+    grub2-mkfont -s 30 -n "Adwaita Sans" -o "${G}/fonts/avola-bold-30.pf2" /tmp/AdwaitaSans-Bold.ttf
     echo "Avola boot menu bold: Adwaita Sans, real weight 700"
 else
-    grub2-mkfont -b -s 30 -n "Adwaita Sans Bold 30" -o "${G}/fonts/avola-bold-30.pf2" "${AS}"
+    grub2-mkfont -b -s 30 -n "Adwaita Sans" -o "${G}/fonts/avola-bold-30.pf2" "${AS}"
     echo "::warning::Avola boot menu bold: emboldened Regular (fontTools instance failed)"
 fi
 rm -f /tmp/AdwaitaSans-Bold.ttf

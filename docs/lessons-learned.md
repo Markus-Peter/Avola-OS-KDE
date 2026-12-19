@@ -584,3 +584,7 @@ order file `/usr/share/gladsheim/image-wallpapers` (copied as is, every id check
 - `cmd | grep -q` under `set -o pipefail` can fail with exit 141: grep stops at the first match,
   the writer gets SIGPIPE. Happened with `fc-list | grep -q 'Adwaita Sans'` (fc-list writes a lot).
   Write to a file first, or use `grep >/dev/null` without -q.
+- `grub2-mkfont -n` sets only the **family**: the .pf2 is named "<family> <style> <size>", the
+  style taken from the font's Bold/Italic flags. `-n "Adwaita Sans Regular 30"` gave
+  "Adwaita Sans Regular 30 Regular 30". Use `-n "Adwaita Sans"`; for the Bold, the fontTools
+  instance sets OS/2 fsSelection bit 5 + head.macStyle bit 0 so GRUB calls it "Bold".
