@@ -97,6 +97,29 @@ for d in /usr/share/plasma/look-and-feel/*/contents/defaults; do
     [[ $(kreadconfig6 --file "${d}" --group Wallpaper --key Image) == avola-arches ]]
 done
 
+# --- Avola's default look: the "avola" palette (Markus 2026-12-19, project doc
+# claude/avola-default-look-handover.md) – dark surfaces + Avola gold, light with #B08A1E.
+# Only this one palette; every other palette stays out of the image ("clean KDE", 2026-12-15).
+# avola-theme reads env/ and gtk/ under /usr/share/avola/themes and applies KDE's colour scheme and
+# Konsole's by name; the shell sets AvolaDark + Avola gold for new users and on "Use" → Avola.
+P=/usr/share/avola/themes
+install -d "${P}/env" /usr/share/color-schemes /usr/share/konsole
+for mode in dark light; do
+    install -m 0644 "/tmp/themes/dist/env/avola-${mode}.env" "${P}/env/"
+    install -d "${P}/gtk/avola-${mode}"
+    install -m 0644 "/tmp/themes/dist/gtk/avola-${mode}/gtk-3.0.css" "/tmp/themes/dist/gtk/avola-${mode}/gtk-4.0.css" \
+        "${P}/gtk/avola-${mode}/"
+done
+install -m 0644 /tmp/themes/dist/kde/AvolaDark.colors /tmp/themes/dist/kde/AvolaLight.colors /usr/share/color-schemes/
+install -m 0644 /tmp/themes/dist/konsole/AvolaDark.colorscheme /tmp/themes/dist/konsole/AvolaLight.colorscheme \
+    /usr/share/konsole/
+grep -qx 'ID=AvolaDark' "${P}/env/avola-dark.env"
+grep -qx "ACCENT='#E6C15A'" "${P}/env/avola-dark.env"
+grep -qx 'ID=AvolaLight' "${P}/env/avola-light.env"
+grep -qx "ACCENT='#B08A1E'" "${P}/env/avola-light.env"
+grep -qx 'ColorScheme=AvolaDark' /usr/share/color-schemes/AvolaDark.colors
+grep -qx 'ColorScheme=AvolaLight' /usr/share/color-schemes/AvolaLight.colors
+
 rm -rf /tmp/themes
 for f in /usr/bin/avola-theme /usr/bin/avola-layout /usr/bin/avola-buttons \
          /usr/libexec/avola-theme-apps /usr/lib/systemd/user/avola-theme-apps.path \
@@ -152,7 +175,11 @@ rm -f /tmp/kv.txt
 grep -qx 'name=avola' /etc/xdg/plasmarc
 test ! -e /usr/share/plasma/look-and-feel/org.gladsheim.splash
 test ! -e /etc/xdg/ksplashrc
-test ! -e /usr/share/avola/themes   # no colour palettes → avola-theme uses Breeze
+# Only Avola's own palette is in the image (avola-dark/light); no other palettes
+ls /usr/share/avola/themes/env > /tmp/palettes.txt
+[[ $(tr '\n' ' ' < /tmp/palettes.txt) == "avola-dark.env avola-light.env " ]] \
+    || { echo "::error::unexpected palettes in the image: $(cat /tmp/palettes.txt)"; exit 1; }
+rm -f /tmp/palettes.txt
 # Background "Bing of the day" (Avola settings) is KDE's Picture of the Day wallpaper
 if [[ ! -d /usr/share/plasma/wallpapers/org.kde.potd ]]; then
     dnf5 -y install --setopt=install_weak_deps=False kdeplasma-addons

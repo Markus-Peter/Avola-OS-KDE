@@ -91,3 +91,15 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
 - (pushed [skip ci], 2026-12-19 21:40) shell `9de21f4` (tiling off fix, image dot ≤ 1 h old),
   Linux-Apps `35bbf08` (switcher checks itself on open + every 30 min, banner names the version),
   `avola-fstab-reload.service` (all spins). VM checks 6d–6f in `claude/avola-settings-v1-build-handover.md`.
+- **Avola default look** (Markus 2026-12-19, project doc `claude/avola-default-look-handover.md`) –
+  local commit, NOT pushed: it must go together with the shell's part, and no build before Markus
+  says so.
+  - Themes pin `8291280` (palette avola = wallpaper colours + Avola gold; dist/avola unchanged).
+  - 40-look.sh installs **only the avola palette**: `/usr/share/avola/themes/env/avola-{dark,light}.env`,
+    `…/gtk/avola-{dark,light}/`, `/usr/share/color-schemes/Avola{Dark,Light}.colors`,
+    `/usr/share/konsole/Avola{Dark,Light}.colorscheme` (the old "no palettes" check now allows exactly these).
+  - The image sets no colour scheme / accent for new users itself (no /etc/xdg/kdeglobals) – the shell
+    sets AvolaDark + #E6C15A and glow 35/35/20.
+  - Still to do: pin the shell commit the shell chat writes into the handover doc, then push.
+  - VM check: "Use" on Avola → dark surfaces + gold, soft gold glow around bar and dock; light →
+    light surfaces, accent #B08A1E.
