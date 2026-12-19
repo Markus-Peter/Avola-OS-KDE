@@ -122,3 +122,9 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
   VM check with Secure Boot: logo + tagline small and sharp, entries under the Doorway's left edge, chosen
   one gold, "Starts in N s" + keys hint at the bottom, nothing cut off at 1024x768. Shell VM checks
   1–6i: `claude/avola-settings-v1-build-handover.md`.
+- **Proton VPN** (Markus 2026-12-19, mini + dx) – local commit, NOT pushed: Proton's own Fedora
+  repository in `00-repos.sh` (key fingerprint pinned for Fedora 45, release package checked against
+  it), app note `apps/Proton VPN.md` (`proton-vpn-gnome-desktop` + `libappindicator-gtk3`).
+  VM check: the app starts from the menu, sign-in works (password kept in KDE Wallet), connect /
+  disconnect, the tray icon in Plasma's tray, kill switch on → off leaves no `pvpn-*` connection,
+  colours dark + gold like the other GTK apps.
