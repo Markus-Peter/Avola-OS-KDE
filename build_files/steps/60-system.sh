@@ -61,9 +61,11 @@ install -Dm644 "${LISTS}/menu.txt"        /usr/share/avola/menu.txt
 # the app menu; avola-app fetches them into the user's home on request.
 chmod +x /usr/bin/avola-app
 /usr/bin/avola-app write-menu /usr/share/applications < "${LISTS}/menu.txt"
-for f in /usr/share/applications/avola-*.desktop; do
-    grep -q '^Exec=avola-app install ' "${f}"
-done
+while read -r app; do      # the image's own install entries (the shell ships other avola-* ones)
+    [[ -n ${app} ]] || continue
+    grep -q "^Exec=avola-app install ${app} " "/usr/share/applications/avola-${app}.desktop"
+    grep -qx 'NoDisplay=true' "/usr/share/applications/gladsheim-${app}.desktop"
+done < "${LISTS}/menu.txt"
 # …and nothing of them in the image itself
 for p in claude-desktop claude-desktop-unofficial code; do
     if rpm -q "${p}" >/dev/null 2>&1; then echo "::error::${p} must not be in the image"; exit 1; fi
