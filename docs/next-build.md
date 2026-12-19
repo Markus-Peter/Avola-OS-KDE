@@ -100,6 +100,6 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
     `/usr/share/konsole/Avola{Dark,Light}.colorscheme` (the old "no palettes" check now allows exactly these).
   - The image sets no colour scheme / accent for new users itself (no /etc/xdg/kdeglobals) – the shell
     sets AvolaDark + #E6C15A and glow 35/35/20.
-  - Still to do: pin the shell commit the shell chat writes into the handover doc, then push.
+  - Shell pinned: `868c228` (Avola palette by its env files, Avola gold accent, glow 35/35/20, "Use" resets).
   - VM check: "Use" on Avola → dark surfaces + gold, soft gold glow around bar and dock; light →
     light surfaces, accent #B08A1E.
