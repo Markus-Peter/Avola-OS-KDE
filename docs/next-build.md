@@ -299,3 +299,14 @@ left out (and why): project doc `claude/app-policy-all-builds.md` §9.
   that doesn't exist in Fedora 45 stops the build in 10-packages.sh (fix and rebuild, 5-attempt rule).
 - VM checks: `docker run hello-world` with `sudo`, and rootless (`dockerd-rootless-setuptool.sh install`); Plasma Vault creates a CryFS vault; Dolphin → folder → Properties → Share (Samba); `ddcutil detect`;
   `sudo systemctl enable --now cockpit.socket` → https://localhost:9090.
+
+## Next pins (shell chat 20 Dec 20:20, `claude/next-pins-2026-12-20-evening-handover.md`) – local commit, NO build until Markus says
+Markus wants more PTLA-portal work first; the shell chat may send a newer Linux-Apps commit – take the latest.
+- shell `7be8c2f` (only: the theme-extras heading reads "From Avola"); Linux-Apps `5a29e5f`:
+  - Image Switcher: Update on Fedora Atomic uses `bootc upgrade --progress-fd` when the system has no rpm-ostree changes
+    of its own, else `rpm-ostree upgrade` with its layer lines as the bar; new `qml/ProgressLine.qml` (in CMake – checked);
+  - PTLA-portal: the Bluefin dx apps (Homebrew restic, rclone, BorgBackup, tmux, gum, numactl, podman-tui, fastfetch,
+    wl-clipboard; Flatpak Builder; Piper dx-only), WinBoat with Podman or Docker, Proton VPN "Part of Avola", Dropbox
+    entry copied at once. Backend status checked here: 17 pages, 164 apps.
+- Rides together with the Bluefin DX comparison above (Docker CE, …) – all unpushed.
+- VM checks: Update shows MB and time left; Proton VPN on dx reads "Part of Avola ✓"; Piper tickable on dx.
