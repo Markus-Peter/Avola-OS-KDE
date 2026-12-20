@@ -74,6 +74,31 @@ if rpm -q clamav-freshclam >/dev/null 2>&1; then
     ls -ld /var/lib/clamav || true
 fi
 
+# --- Docker CE (dx, apps/Docker CE.md): socket-activated; nobody in the docker group --------------
+if rpm -q docker-ce >/dev/null 2>&1; then
+    if rpm -q podman-docker >/dev/null 2>&1; then echo "::error::podman-docker and Docker CE both own docker"; exit 1; fi
+    systemctl enable docker.socket
+    [[ $(systemctl is-enabled docker.socket) == enabled ]]
+    [[ $(systemctl is-enabled docker.service 2>/dev/null || true) != enabled ]] \
+        || { echo "::error::docker.service must start only through its socket"; exit 1; }
+    if getent group docker; then
+        [[ -z $(getent group docker | cut -d: -f4) ]] || { echo "::error::the docker group must have no members"; exit 1; }
+    else
+        echo "docker group: created at boot (sysusers)"
+    fi
+    docker --version; command -v dockerd-rootless-setuptool.sh
+fi
+
+# --- Services of the Bluefin DX additions stay off until the user switches them on ----------------
+for u in cockpit.socket cockpit.service incus.socket incus.service incus-user.socket smb.service nmb.service \
+         winbind.service autofs.service ydotool.service; do
+    st=$(systemctl is-enabled "${u}" 2>/dev/null || true)
+    case ${st} in enabled|enabled-runtime) echo "::error::${u} is ${st} – must stay off until switched on"; exit 1 ;; esac
+    [[ -z ${st} ]] || echo "  ${u}: ${st}"
+done
+echo "Bluefin DX additions:"; rpm -q incus cockpit rocm-hip bpftrace ydotool input-remapper ddcutil powertop android-tools \
+    samba plasma-vault gocryptfs cryfs cascadia-code-fonts fish zsh foo2zjs p7zip virt-v2v 2>&1 || true
+
 # --- FUSE for AppImages (report only, every spin): old AppImages need FUSE 2 (fuse-libs + fuse's
 # fusermount), new ones only fusermount3 – answers the mini check for Gear Lever (next-build.md)
 echo "FUSE packages:"; rpm -q fuse fuse-libs fuse3 fuse3-libs || true

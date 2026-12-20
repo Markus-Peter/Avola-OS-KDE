@@ -62,4 +62,32 @@ else
     echo "Proton VPN: not in this spin"
 fi
 
+# --- Docker CE (dx, apps/Docker CE.md – Markus 2026-12-20: replaces podman-docker) ----------------
+# Only for spins whose package list has it. Docker's key must have the fingerprint Docker publishes
+# (docs.docker.com/engine/install/fedora); the repo file is written here (not downloaded), pointing at
+# the checked key. Docker has a folder for every Fedora release up to 45.
+if grep -qx 'docker-ce' "${LISTS}/rpm.txt"; then
+    DOCKER_FPR=060A61C51B558A7F742B77AAC52FEB6B621E9F35
+    curl -fsSL --retry 3 -o /tmp/docker-ce.gpg https://download.docker.com/linux/fedora/gpg
+    export GNUPGHOME=$(mktemp -d)
+    gpg --batch --show-keys --with-colons /tmp/docker-ce.gpg > /tmp/docker-key.txt
+    awk -F: '$1 == "fpr" || $1 == "uid" {print $1, $10}' /tmp/docker-key.txt
+    grep -q "^fpr:::::::::${DOCKER_FPR}:" /tmp/docker-key.txt \
+        || { echo "::error::Docker's key does not have the fingerprint ${DOCKER_FPR}"; exit 1; }
+    install -Dm644 /tmp/docker-ce.gpg /etc/pki/rpm-gpg/RPM-GPG-KEY-docker-ce
+    rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-docker-ce
+    cat > /etc/yum.repos.d/docker-ce.repo <<'EOF'
+[docker-ce-stable]
+name=Docker CE Stable - $basearch
+baseurl=https://download.docker.com/linux/fedora/$releasever/$basearch/stable
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-docker-ce
+EOF
+    rm -rf /tmp/docker-ce.gpg /tmp/docker-key.txt "${GNUPGHOME}"
+    unset GNUPGHOME
+else
+    echo "Docker CE: not in this spin"
+fi
+
 dnf5 -y makecache

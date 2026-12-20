@@ -1,12 +1,13 @@
 #!/usr/bin/bash
 # avola-groups – at boot: puts the admin users (group wheel) into the groups
-# that dx apps need (libvirt: virt-manager without a password prompt).
+# that dx apps need (libvirt: virt-manager without a password prompt; render: GPU
+# compute for ROCm). Never docker or incus-admin – those are root without a password.
 # On an image system /etc/group is the machine's own copy: a group that a newer
 # image brings may exist only in the image's /usr/lib/group, and usermod can't
 # add members to it there – so copy its line (same GID) into /etc first.
 set -euo pipefail
 
-GROUPS_FOR_ADMINS=(libvirt)
+GROUPS_FOR_ADMINS=(libvirt render)
 
 for g in "${GROUPS_FOR_ADMINS[@]}"; do
     line=$(getent group "${g}") || continue          # not in this image (mini)
