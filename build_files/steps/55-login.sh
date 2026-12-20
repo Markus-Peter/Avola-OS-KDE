@@ -135,3 +135,8 @@ want=$(matchpathcon -n /usr/share/sddm/themes/x | cut -d: -f3)
 got=$(matchpathcon -n /var/lib/avola/sddm-themes/x | cut -d: -f3)
 echo "SELinux type: sddm themes ${want}, downloaded login themes ${got}"
 [[ ${got} == "${want}" ]] || { echo "::error::downloaded login themes would get ${got}, not ${want}"; exit 1; }
+# The user's look on the Avola login (avola-login-sync): /var/lib/avola/login – the same label
+semanage fcontext -a -e /usr/share/sddm/themes /var/lib/avola/login
+got=$(matchpathcon -n /var/lib/avola/login/theme.conf.user | cut -d: -f3)
+[[ ${got} == "${want}" ]] || { echo "::error::the login look folder would get ${got}, not ${want}"; exit 1; }
+

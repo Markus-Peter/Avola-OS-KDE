@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Avola OS: the startup login takes the user's look (Avola settings → Login screen).
+     Admin password every time, nothing remembered (Markus 2026-12-20). No .rules file. -->
+<policyconfig>
+  <vendor>Avola OS</vendor>
+  <action id="org.avola.login-sync">
+    <description>Put your look on the login screen</description>
+    <message>Authentication is required to change the login screen for every user</message>
+    <icon_name>preferences-desktop-theme</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/avola-login-sync</annotate>
+  </action>
+</policyconfig>

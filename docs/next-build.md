@@ -141,3 +141,18 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
     47-image-switcher.sh writes `[look]` into its config.toml (checked with tomllib).
   - Supernova 2026.12.4 is released by the themes chat only after this image is out.
   - VM checks: section 5 of the doc.
+- **Login with the user's look** (section 6 of `claude/supernova-2026-12-4-build-handover.md`, Markus
+  20 Dec 02:20: password every time) – local commit, NOT pushed:
+  - Themes `030d764` (Avola login reads `theme.conf.user`: `wallpaper=`, `wallpaperVeil=`, colours;
+    also `da45e62` Midgard "Dawn" splash).
+  - `/usr/share/sddm/themes/avola/theme.conf.user` → `/var/lib/avola/login/theme.conf.user` (link, 40-look);
+    `d /var/lib/avola/login 0755` (tmpfiles, 60-system); SELinux label like SDDM's themes (55-login).
+  - Root helper `/usr/libexec/avola-login-sync` (`apply [--picture <file>] key=#RRGGBB … [font=…]` |
+    `reset`), polkit action `org.avola.login-sync` – `auth_admin` for allow_any / inactive / active, no
+    `.rules` file. Accepts only the nine colour keys + font; the picture must be the caller's own regular
+    file (no link), JPEG/PNG by its first bytes, ≤ 25 MB; writes only into /var/lib/avola/login.
+    Tested in the build (60-system.sh) against a scratch root, incl. every kind of bad input.
+  - The shell's button (`bin/avola-login`, shell `e39ed0f`) isn't pushed yet – without it nothing calls
+    the helper; the shell chat updates the shell pin when Markus says push.
+  - VM check 8: Avola settings → Login screen → "Use this look" asks for the password; after logging out
+    the login shows the wallpaper and colours; "Avola's own" → the plain login.

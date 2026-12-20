@@ -63,6 +63,12 @@ rm -rf /usr/share/grub/themes/avola /usr/share/plymouth/themes/avola /usr/share/
 cp -a "${A}/grub/avola" /usr/share/grub/themes/avola
 cp -a "${A}/plymouth/avola" /usr/share/plymouth/themes/avola
 cp -a "${A}/sddm/avola" /usr/share/sddm/themes/avola
+# The user's look on the login (Avola settings → Login screen, Markus 2026-12-20): SDDM reads
+# theme.conf.user next to theme.conf; it lives in /var/lib/avola/login, written only by the root
+# helper avola-login-sync. Until then the link points nowhere and the login is Avola's own.
+grep -q 'config.wallpaper' /usr/share/sddm/themes/avola/Main.qml
+ln -sfn /var/lib/avola/login/theme.conf.user /usr/share/sddm/themes/avola/theme.conf.user
+[[ $(readlink /usr/share/sddm/themes/avola/theme.conf.user) == /var/lib/avola/login/theme.conf.user ]]
 AVOLA_WALLPAPERS=(avola-arches avola-thread avola-ripples avola-folded)
 for w in "${AVOLA_WALLPAPERS[@]}"; do
     rm -rf "/usr/share/wallpapers/${w}"

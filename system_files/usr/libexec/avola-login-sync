@@ -1,0 +1,160 @@
+#!/usr/bin/python3 -I
+# avola-login-sync – puts the user's look on the startup login (SDDM, Avola login theme).
+# Markus 2026-12-20: a button in Avola settings, admin password every time (polkit action
+# org.avola.login-sync, auth_admin, nothing kept). Called by the shell's `avola-login`:
+#
+#   pkexec /usr/libexec/avola-login-sync apply [--picture <file>] background=#RRGGBB accent=#RRGGBB
+#          text=#RRGGBB entry=#RRGGBB field=#RRGGBB dim=#RRGGBB faint=#RRGGBB border=#RRGGBB
+#          error=#RRGGBB [font=<family>]
+#   pkexec /usr/libexec/avola-login-sync reset
+#
+# It writes only into /var/lib/avola/login: theme.conf.user (read by the Avola login through the
+# link /usr/share/sddm/themes/avola/theme.conf.user) and wallpaper.jpg|png. Everything it is given
+# is checked: only these keys, colours #RRGGBB, a plain font name, and the picture must be a
+# regular file (not a link) owned by the user who asked, JPEG or PNG by its first bytes, ≤ 25 MB.
+import os
+import re
+import stat
+import sys
+import tempfile
+
+ROOT = os.environ.get("AVOLA_LOGIN_SYNC_ROOT", "")   # the build's test runs it against a scratch root
+DIR = ROOT + "/var/lib/avola/login"
+CONF = DIR + "/theme.conf.user"
+LIVE_DIR = "/var/lib/avola/login"                     # what the login reads (paths written into CONF)
+COLOUR_KEYS = ("background", "accent", "text", "entry", "field", "dim", "faint", "border", "error")
+COLOUR = re.compile(r"#[0-9A-Fa-f]{6}")
+FONT = re.compile(r"[A-Za-z0-9 ._-]{1,60}")
+MAX_PICTURE = 25 * 1024 * 1024
+MAGIC = {b"\xff\xd8\xff": "jpg", b"\x89PNG\r\n\x1a\n": "png"}
+
+
+def fail(msg):
+    print(f"avola-login-sync: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def caller_uid():
+    if ROOT:                          # test mode: the build passes the owner it expects
+        return int(os.environ.get("PKEXEC_UID", "0"))
+    if os.geteuid() != 0:
+        fail("must run as root (through pkexec)")
+    uid = os.environ.get("PKEXEC_UID", "")
+    if not uid.isdigit():
+        fail("run it through pkexec – the calling user is unknown")
+    return int(uid)
+
+
+def write_atomic(path, data, mode=0o644):
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".new-")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def read_picture(path, uid):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as e:
+        fail(f"picture: can't open {path!r} ({e.strerror}; links are not accepted)")
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            fail("picture: not a regular file")
+        if st.st_uid != uid:
+            fail("picture: the file must belong to the user who asked")
+        if st.st_size > MAX_PICTURE:
+            fail("picture: larger than 25 MB")
+        with os.fdopen(fd, "rb") as f:
+            fd = None
+            data = f.read(MAX_PICTURE + 1)
+    finally:
+        if fd is not None:
+            os.close(fd)
+    if len(data) > MAX_PICTURE:
+        fail("picture: larger than 25 MB")
+    for magic, ext in MAGIC.items():
+        if data.startswith(magic):
+            return data, ext
+    fail("picture: only JPEG or PNG")
+
+
+def remove_pictures():
+    for ext in set(MAGIC.values()):
+        p = f"{DIR}/wallpaper.{ext}"
+        if os.path.lexists(p):
+            os.unlink(p)
+
+
+def apply(args, uid):
+    picture = None
+    values = {}
+    it = iter(args)
+    for a in it:
+        if a == "--picture":
+            p = next(it, None)
+            if p is None:
+                fail("--picture needs a file")
+            picture = p
+            continue
+        key, sep, value = a.partition("=")
+        if not sep:
+            fail(f"not key=value: {a!r}")
+        if key in COLOUR_KEYS:
+            if not COLOUR.fullmatch(value):
+                fail(f"{key}: colours are #RRGGBB")
+        elif key == "font":
+            if not FONT.fullmatch(value):
+                fail("font: letters, digits, space, '.', '_' or '-', up to 60")
+        else:
+            fail(f"unknown key {key!r}")
+        if key in values:
+            fail(f"{key} given twice")
+        values[key] = value
+    missing = [k for k in COLOUR_KEYS if k not in values]
+    if missing:
+        fail("missing: " + ", ".join(missing))
+
+    pic = read_picture(picture, uid) if picture else None
+    os.makedirs(DIR, mode=0o755, exist_ok=True)
+    remove_pictures()
+    lines = ["[General]"] + [f"{k}={values[k]}" for k in (*COLOUR_KEYS, "font") if k in values]
+    if pic:
+        data, ext = pic
+        write_atomic(f"{DIR}/wallpaper.{ext}", data)
+        lines.append(f"wallpaper={LIVE_DIR}/wallpaper.{ext}")
+    write_atomic(CONF, ("\n".join(lines) + "\n").encode())
+    print("login look written" + (" with your picture" if pic else ""))
+
+
+def reset():
+    if os.path.lexists(CONF):
+        os.unlink(CONF)
+    if os.path.isdir(DIR):
+        remove_pictures()
+    print("login back to Avola's own")
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] not in ("apply", "reset"):
+        fail("usage: avola-login-sync apply [--picture <file>] key=value … | reset")
+    uid = caller_uid()
+    os.umask(0o022)
+    if sys.argv[1] == "reset":
+        if len(sys.argv) != 2:
+            fail("reset takes no arguments")
+        reset()
+    else:
+        apply(sys.argv[2:], uid)
+    if not ROOT and os.path.exists("/usr/sbin/restorecon"):
+        os.spawnv(os.P_WAIT, "/usr/sbin/restorecon", ["restorecon", "-R", LIVE_DIR])
+
+
+if __name__ == "__main__":
+    main()

@@ -11,7 +11,10 @@ chmod +x /usr/libexec/avola-*
 # The machine's folders are /var/lib/avola and /etc/avola now. /var/lib/avola existing is also the
 # shell helpers' switch to the new folders. avola-migrate.service moves what a machine kept under
 # the old names, once, at boot, before anything reads it.
-printf 'd /var/lib/avola 0755 root root -\nd /etc/avola 0755 root root -\n' > /usr/lib/tmpfiles.d/avola.conf
+# /var/lib/avola/login: the login screen's look, written only by avola-login-sync (root, admin
+# password every time) – files 0644 so the login screen (user sddm) can read them
+printf 'd /var/lib/avola 0755 root root -\nd /etc/avola 0755 root root -\nd /var/lib/avola/login 0755 root root -\n' \
+    > /usr/lib/tmpfiles.d/avola.conf
 systemctl enable avola-migrate.service
 # Old command names: small stand-ins that note the call in the journal (tag avola-old-name, the
 # same as the shell's) and run the new command. Remove once `journalctl -t avola-old-name` stays
@@ -49,6 +52,37 @@ test ! -e "${T}/etc/sddm.conf.d/90-gladsheim-theme-login.conf"
 grep -qx 'ThemeDir=/var/lib/avola/sddm-themes' "${T}/etc/sddm.conf.d/90-avola-theme-login.conf"
 grep -q '^# Written by avola-gpu-memory' "${T}/etc/modprobe.d/avola-gpu-memory.conf"
 AVOLA_MIGRATE_ROOT=${T} /usr/libexec/avola-migrate | grep -q 'nothing to move'   # second boot
+rm -rf "${T}"
+
+# avola-login-sync (root, through pkexec): its polkit action asks for the admin password every
+# time, and the helper accepts only what the shell sends – tested against a scratch root
+python3 -I - <<'PY'
+import xml.etree.ElementTree as ET
+a = ET.parse("/usr/share/polkit-1/actions/org.avola.login-sync.policy").getroot().find("action")
+assert a.get("id") == "org.avola.login-sync"
+for k in ("allow_any", "allow_inactive", "allow_active"):
+    assert a.find("defaults/" + k).text == "auth_admin", k
+assert a.find("annotate").text == "/usr/libexec/avola-login-sync"
+print("polkit org.avola.login-sync: admin password every time")
+PY
+test ! -e /etc/polkit-1/rules.d/*avola* && test ! -e /usr/share/polkit-1/rules.d/*avola*
+T=$(mktemp -d)
+C="background=#0E0F13 accent=#E6C15A text=#E9E9EC entry=#C9CBD1 field=#16181D dim=#8B8E96 faint=#6B6E76 border=#2E3038 error=#E5484D"
+printf '\x89PNG\r\n\x1a\nxxxx' > "${T}/pic.png"; ln -s "${T}/pic.png" "${T}/link.png"; echo hi > "${T}/text.png"
+export AVOLA_LOGIN_SYNC_ROOT=${T} PKEXEC_UID=0
+/usr/libexec/avola-login-sync apply --picture "${T}/pic.png" ${C} font="Adwaita Sans"
+grep -qx 'wallpaper=/var/lib/avola/login/wallpaper.png' "${T}/var/lib/avola/login/theme.conf.user"
+grep -qx 'accent=#E6C15A' "${T}/var/lib/avola/login/theme.conf.user"
+for bad in "apply --picture ${T}/link.png ${C}" "apply --picture ${T}/text.png ${C}" "apply ${C} wallpaper=/etc/shadow" \
+           "apply ${C/accent=#E6C15A/accent=red}" "apply ${C} font=a;b"; do
+    if /usr/libexec/avola-login-sync ${bad} 2>/dev/null; then echo "::error::avola-login-sync accepted: ${bad}"; exit 1; fi
+done
+if PKEXEC_UID=4242 /usr/libexec/avola-login-sync apply --picture "${T}/pic.png" ${C} 2>/dev/null; then
+    echo "::error::avola-login-sync took a picture that isn't the caller's"; exit 1
+fi
+/usr/libexec/avola-login-sync reset
+test ! -e "${T}/var/lib/avola/login/theme.conf.user" && test ! -e "${T}/var/lib/avola/login/wallpaper.png"
+unset AVOLA_LOGIN_SYNC_ROOT PKEXEC_UID
 rm -rf "${T}"
 
 # The spin's lists for the first-boot / first-login helpers
