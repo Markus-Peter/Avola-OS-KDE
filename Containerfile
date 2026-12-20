@@ -25,6 +25,13 @@ COPY build_files/versions.env build_files/krohnkite.sh /src/
 RUN dnf5 -y install --setopt=install_weak_deps=False git nodejs npm \
     && bash /src/krohnkite.sh /out
 
+# Burn My Windows KWin effects, built from the commit pinned in versions.env. Its build only
+# fills templates (gettext's msgfmt for translations, perl); the tools stay in this stage.
+FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS burnmywindows
+COPY build_files/versions.env build_files/burn-my-windows.sh /src/
+RUN dnf5 -y install --setopt=install_weak_deps=False git gettext perl python3 \
+    && bash /src/burn-my-windows.sh /out
+
 # Bootc Image Switcher (Markus-Peter/Linux-Apps), built from the commit pinned in
 # versions.env. Compiler and Qt headers stay in this stage, not in the image.
 FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS linuxapps
@@ -55,6 +62,7 @@ LABEL org.opencontainers.image.title="Avola OS KDE (${SPIN})" \
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=bind,from=lists,source=/out,target=/lists \
     --mount=type=bind,from=krohnkite,source=/out,target=/krohnkite \
+    --mount=type=bind,from=burnmywindows,source=/out,target=/burnmywindows \
     --mount=type=bind,from=linuxapps,source=/out,target=/linuxapps \
     --mount=type=cache,dst=/var/cache/libdnf5 \
     --mount=type=tmpfs,dst=/tmp \

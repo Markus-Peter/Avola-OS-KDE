@@ -156,3 +156,12 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
     `avola-login` sends exactly the helper's arguments – checked against the helper).
   - VM check 8: Avola settings → Login screen → "Use this look" asks for the password; after logging out
     the login shows the wallpaper and colours; "Avola's own" → the plain login.
+- **Window effects – Burn My Windows** (`claude/avola-effects-build-handover.md`, Markus 20 Dec 02:41,
+  option B) – pushed [skip ci] for the daily build: `Schneegans/Burn-My-Windows` v49 (`abccd27`) built in
+  the Containerfile's `burnmywindows` stage (`build_files/burn-my-windows.sh`: upstream's kwin/build.sh,
+  every effect checked – metadata KWin/Effect, Id = folder, main.js, every shader it names), 18 effects
+  in `/usr/share/kwin/effects/kwin6_effect_*` (folder/Id with underscores: energize-a →
+  `kwin6_effect_energize_a`; upstream's Glide left out), licences in `/usr/share/licenses/burn-my-windows/`,
+  none on by default. App note `apps/Burn My Windows.md`.
+  - The shell's Effects box (`1e1744a`) isn't pushed yet – the effects are in the image, the switch comes
+    with the next shell pin.

@@ -298,6 +298,26 @@ cp -r /krohnkite/krohnkite /usr/share/kwin/scripts/krohnkite
 chmod -R u=rwX,go=rX /usr/share/kwin/scripts/krohnkite
 test -f /usr/share/kwin/scripts/krohnkite/contents/code/script.js
 
+# --- Burn My Windows KWin effects (Markus 2026-12-20, window effects option B) -------------------
+# Built and checked in the Containerfile's burnmywindows stage (build_files/burn-my-windows.sh).
+# Avola settings → Desktop → Effects switches them with KDE's own settings; nothing is on by default
+# (every effect has EnabledByDefault false). Licences kept with them.
+ls /burnmywindows/effects/kwin6_effect_* > /dev/null
+install -d /usr/share/kwin/effects /usr/share/licenses/burn-my-windows
+for d in /burnmywindows/effects/kwin6_effect_*; do
+    rm -rf "/usr/share/kwin/effects/$(basename "${d}")"
+    cp -r "${d}" /usr/share/kwin/effects/
+done
+cp -r /burnmywindows/licenses/. /usr/share/licenses/burn-my-windows/
+chmod -R u=rwX,go=rX /usr/share/kwin/effects /usr/share/licenses/burn-my-windows
+n=$(ls -d /usr/share/kwin/effects/kwin6_effect_* | wc -l)
+echo "Burn My Windows: ${n} effects"
+[[ ${n} -eq 18 ]] || { echo "::error::expected 18 Burn My Windows effects, got ${n}"; exit 1; }
+if grep -l '"EnabledByDefault": true' /usr/share/kwin/effects/kwin6_effect_*/metadata.json; then
+    echo "::error::a Burn My Windows effect would be on by default"; exit 1
+fi
+test -s /usr/share/licenses/burn-my-windows/GPL-3.0-or-later.txt
+
 # --- Defaults for every user ---------------------------------------------------------
 # Colours: KDE's own Breeze (no kdeglobals of our own any more)
 rm -f /etc/xdg/kdeglobals
