@@ -209,8 +209,8 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
 ## Next build (Markus OK'd 20 Dec 13:41, `claude/next-build-handover-2026-12-20-progress-splash-clamav.md`) – local commit
 - **Pins:** shell `c831fd7` (one-time splash fix in `avola-first-look`: a user's old `Theme=org.kde.breeze.desktop`
   in `~/.config/ksplashrc` becomes `avola-afterlogin` once; logo rule in its CLAUDE.md); Linux-Apps `1fba11d`
-  (Bootc Image Switcher progress bar via `bootc --progress-fd`; `ptla/` design only – the image still takes only
-  `bootc-image-switcher/`). 47-image-switcher.sh reports whether Fedora 45's bootc has `--progress-fd`.
+  (Bootc Image Switcher progress bar via `bootc --progress-fd`), now `b20bf6e` (adds only PTLA-portal's catalogue and
+  README – the image still takes only `bootc-image-switcher/`). 47-image-switcher.sh reports whether Fedora 45's bootc has `--progress-fd`.
 - **ClamAV on dx:** `apps/ClamAV.md` – `clamav` + `clamav-freshclam` (Fedora's name since 2023, was `clamav-update`;
   it also stands in for `clamav-data`, so no definitions in the image). 68-services.sh: no `clamd` /
   `clamav-server` / `clamav-data`; every ClamAV unit disabled, build fails if one is enabled; tmpfiles.d keeps
@@ -221,3 +221,16 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
 - VM checks: log in once → Avola's splash (not KDE's) from the second login on; image switcher Update shows
   "Downloading · … MB of … · about … left · …%"; on dx `clamscan --version`, `systemctl status clamav-freshclam`
   inactive + disabled, `free -h` without a clamd; Gear Lever in the menu.
+
+## Rides with the PTLA-portal build (Markus 20 Dec, `claude/ptla-portal-handover.md`) – NOT before
+PTLA-portal ("Portal to Lovely Apps", the former first-boot helper; technical id `ptla`, Linux-Apps `ptla/`) isn't
+built yet. When it is: pin Linux-Apps, install `ptla/`, menu entry "PTLA-portal", opens by itself only at the first
+login. **In the same build, and not earlier**, first boot becomes Flathub + Gear Lever only – remove:
+- Obsidian as first-boot Flatpak (`apps/Obsidian.md`),
+- Claude Code's automatic first-login install (`avola-user-setup`, its app note),
+- the Claude Desktop / VS Code "click to install" menu entries (`source: menu`; `avola-app` itself stays – PTLA-portal
+  uses it),
+- Dropbox's menu entry (PTLA-portal installs Dropbox with the Nautilus extension and Dolphin's Dropbox plugin),
+- the `brew` auto-setup (`avola-brew` itself stays – PTLA-portal uses it).
+PTLA-portal then offers them as "★ Highly recommended", installed the same ways. It needs from the image: Flatpak +
+Flathub, Gear Lever, `avola-app`, `avola-brew`, Podman (user Quadlets); dx-only apps are greyed out on mini.
