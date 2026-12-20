@@ -10,6 +10,19 @@ set -xeuo pipefail
 
 test -x /usr/bin/ptla
 chmod 0755 /usr/bin/ptla /usr/libexec/ptla/backend
+chmod 0644 /usr/libexec/ptla/ways.py          # imported by the backend, never run itself (PTLA-portal v2)
+# App icons in theme colours (v2): rendered through QIcon → Qt's SVG image plugin; switched with KDE's
+# own plasma-changeicons, which PTLA-portal looks for in these three places
+rpm -q qt6-qtsvg
+found=""
+for p in /usr/libexec/plasma-changeicons /usr/lib/plasma-changeicons /usr/lib64/libexec/plasma-changeicons; do
+    [[ -x ${p} ]] && { found=${p}; break; }
+done
+if [[ -z ${found} ]]; then
+    rpm -ql plasma-workspace | grep -F plasma-changeicons || true
+    echo "::error::plasma-changeicons is not where PTLA-portal looks"; exit 1
+fi
+echo "plasma-changeicons: ${found}"
 install -Dm644 /linuxapps/root/etc/xdg/autostart/ptla-first-login.desktop /etc/xdg/autostart/ptla-first-login.desktop
 grep -qx 'Exec=ptla --first-login' /etc/xdg/autostart/ptla-first-login.desktop
 desktop-file-validate /usr/share/applications/io.github.markuspeter.PTLA.desktop /etc/xdg/autostart/ptla-first-login.desktop || true

@@ -165,6 +165,9 @@ for f in /usr/bin/avola-theme /usr/bin/avola-layout /usr/bin/avola-buttons \
          /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/WatchBox.qml \
          /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/EffectsBox.qml /usr/bin/avola-effects \
          /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/BarColoursBox.qml /usr/bin/avola-partner \
+         /usr/bin/avola-motion-split /usr/share/plasma/wallpapers/org.avola.desktop/contents/ui/Meteor.qml \
+         /usr/share/plasma/wallpapers/org.avola.desktop/contents/shaders/motion.frag.qsb \
+         /usr/share/plasma/wallpapers/org.avola.desktop/contents/shaders/particles.frag.qsb \
          /usr/share/plasma/wallpapers/org.avola.desktop/contents/ui/AccentScene.qml \
          /usr/share/plasma/wallpapers/org.avola.desktop/contents/shaders/accent.frag.qsb \
          /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/Sleek.qml \
@@ -216,6 +219,7 @@ if ! find /usr/lib64/qt6/qml/org/kde/ksysguard/sensors -name qmldir 2>/dev/null 
     dnf5 -y install --setopt=install_weak_deps=False libksysguard
 fi
 find /usr/lib64/qt6/qml/org/kde/ksysguard/sensors -name qmldir | grep -q .
+test -x /usr/bin/avola-motion-split            # Midgard's living wallpapers (shell c6f3517)
 command -v ksystemstats || test -x /usr/libexec/ksystemstats || find /usr -name 'ksystemstats*' -type f | grep -q .
 # Avola settings asks for the admin password through pkexec (polkit)
 command -v pkexec
