@@ -636,3 +636,6 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
   script for a base64 block, a heredoc marker like `KEY` is base64-shaped too – drop end lines until it decodes.
 - `gpg ... | awk '{…; exit}'` under `set -o pipefail` kills the script silently (SIGPIPE, like `grep -q`): let awk read
   everything, and add `|| var=""`.
+- **Fedora 45 package names differ from Bluefin's list** (Avola build 20 Dec): `iotop` is `iotop-c`; `p7zip` and
+  `p7zip-plugins` are provided by `7zip-standalone`. dnf installs the provider, but `rpm -q <old name>` fails – so app
+  notes must use the real package names (10-packages.sh checks them with `rpm -q`).

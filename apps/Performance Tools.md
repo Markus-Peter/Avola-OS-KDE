@@ -1,7 +1,7 @@
 ---
 name: Performance Tools
 source: rpm
-id: [bcc, bpftrace, bpftop, trace-cmd, iotop, sysprof, tiptop, nicstat]
+id: [bcc, bpftrace, bpftop, trace-cmd, iotop-c, sysprof, tiptop, nicstat]
 edition: dx
 hardware: [all]
 ---

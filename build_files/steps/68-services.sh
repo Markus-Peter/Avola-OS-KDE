@@ -104,7 +104,7 @@ if grep -E '^(rocm|hip-|hipblas|rocblas|rocsolver|rocfft|miopen|rccl)' /tmp/all-
 fi
 rm -f /tmp/all-rpms.txt
 echo "Bluefin DX additions:"; rpm -q incus cockpit bpftrace ydotool input-remapper ddcutil powertop android-tools \
-    samba plasma-vault gocryptfs cryfs cascadia-code-fonts fish zsh foo2zjs p7zip virt-v2v 2>&1 || true
+    samba plasma-vault gocryptfs cryfs cascadia-code-fonts fish zsh foo2zjs 7zip-standalone virt-v2v 2>&1 || true
 
 # --- FUSE for AppImages (report only, every spin): old AppImages need FUSE 2 (fuse-libs + fuse's
 # fusermount), new ones only fusermount3 – answers the mini check for Gear Lever (next-build.md)

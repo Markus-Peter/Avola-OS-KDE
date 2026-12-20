@@ -1,7 +1,7 @@
 ---
 name: System Extras
 source: rpm
-id: [p7zip, p7zip-plugins, pulseaudio-utils, waypipe, gnupg2-scdaemon, libxcrypt-compat, mesa-libGLU, xdg-terminal-exec, setools-console]
+id: [7zip-standalone, pulseaudio-utils, waypipe, gnupg2-scdaemon, libxcrypt-compat, mesa-libGLU, xdg-terminal-exec, setools-console]
 edition: dx
 hardware: [all]
 ---
