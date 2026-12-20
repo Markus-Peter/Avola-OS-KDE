@@ -152,7 +152,7 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
     `.rules` file. Accepts only the nine colour keys + font; the picture must be the caller's own regular
     file (no link), JPEG/PNG by its first bytes, ≤ 25 MB; writes only into /var/lib/avola/login.
     Tested in the build (60-system.sh) against a scratch root, incl. every kind of bad input.
-  - The shell's button (`bin/avola-login`, shell `e39ed0f`) isn't pushed yet – without it nothing calls
-    the helper; the shell chat updates the shell pin when Markus says push.
+  - Shell pinned `4d3331a` (Supernova 2026.12.4 `f64b0b6`, focus blur `698bbc7`, login button `e39ed0f`; its
+    `avola-login` sends exactly the helper's arguments – checked against the helper).
   - VM check 8: Avola settings → Login screen → "Use this look" asks for the password; after logging out
     the login shows the wallpaper and colours; "Avola's own" → the plain login.
