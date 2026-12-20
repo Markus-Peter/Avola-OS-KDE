@@ -104,6 +104,20 @@ done < "${LISTS}/menu.txt"
 for p in claude-desktop claude-desktop-unofficial code; do
     if rpm -q "${p}" >/dev/null 2>&1; then echo "::error::${p} must not be in the image"; exit 1; fi
 done
+# Proton's apps as home installs (claude/proton-apps-rpm-handover.md): avola-app unpacks Proton's
+# rpm without root and checks it first – the tools it uses must be in every image.
+for t in rpm rpm2cpio cpio sha512sum python3 curl; do
+    command -v "${t}" >/dev/null || { echo "::error::avola-app needs ${t} for Proton's apps"; exit 1; }
+done
+/usr/bin/avola-app list > /tmp/avola-app-list      # not piped into grep -q (SIGPIPE, lessons-learned)
+grep -qx $'proton-pass\t-' /tmp/avola-app-list && rm /tmp/avola-app-list
+rpm -q --whatprovides 'libgtk-3.so.0()(64bit)' >/dev/null     # the requirement check works here
+# Proton VPN is in the image only where its note says so (TUXEDO/ROG dx); elsewhere no repo, no rpm
+if ! grep -qx 'proton-vpn-gnome-desktop' "${LISTS}/rpm.txt"; then
+    if rpm -q proton-vpn-gnome-desktop >/dev/null 2>&1 || compgen -G '/etc/yum.repos.d/*[Pp]roton*' >/dev/null; then
+        echo "::error::Proton VPN must not be in this spin"; exit 1
+    fi
+fi
 
 # --- /opt → /usr/lib/opt ----------------------------------------------------
 # On atomic systems /opt -> /var/opt, and /var is NOT updated by image updates.

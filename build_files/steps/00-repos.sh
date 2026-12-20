@@ -32,28 +32,34 @@ skip_if_unavailable=False
 EOF
 fi
 
-# --- Proton VPN (all spins, Markus 2026-12-19) ----------------------------------------
-# Proton's own Fedora repository (apps/Proton VPN.md). Its key is checked against the fingerprint
-# Proton publishes for this Fedora release before anything from it is trusted; then the
-# repository's own release package (repo file + key) is checked against that key and installed.
-FEDORA_REL=$(rpm -E %fedora)
-PROTON=https://repo.protonvpn.com/fedora-${FEDORA_REL}-stable
-PROTON_FPR_45=D3AA11B3B1BFB96DF3CA26A2D59CE240EB3EE0B0     # "Proton Technologies AG (Fedora 45)"
-[[ ${FEDORA_REL} == 45 ]] || { echo "::error::Proton VPN: pin the key fingerprint for Fedora ${FEDORA_REL}"; exit 1; }
-curl -fsSL -o /tmp/protonvpn.asc "${PROTON}/public_key.asc"
-export GNUPGHOME=$(mktemp -d)     # /root doesn't exist during the build; gpg needs a home of its own
-fpr=$(gpg --show-keys --with-colons /tmp/protonvpn.asc | awk -F: '$1 == "fpr" {print $10; exit}')
-echo "Proton VPN key: ${fpr}"
-[[ ${fpr} == "${PROTON_FPR_45}" ]] || { echo "::error::Proton VPN key fingerprint is ${fpr}, expected ${PROTON_FPR_45}"; exit 1; }
-rpm --import /tmp/protonvpn.asc
-curl -fsSL -o /tmp/protonvpn-release.rpm \
-    "${PROTON}/protonvpn-stable-release/protonvpn-stable-release-1.0.5-1.noarch.rpm"
-rpm -K /tmp/protonvpn-release.rpm | tee /tmp/protonvpn-release.check
-grep -qiE 'digests signatures OK|pgp.*ok' /tmp/protonvpn-release.check \
-    || { echo "::error::Proton VPN release package isn't signed with the checked key"; exit 1; }
-dnf5 -y install /tmp/protonvpn-release.rpm
-ls /etc/yum.repos.d/ | grep -i proton
-rm -rf /tmp/protonvpn.asc /tmp/protonvpn-release.rpm /tmp/protonvpn-release.check "${GNUPGHOME}"
-unset GNUPGHOME
+# --- Proton VPN (TUXEDO dx and ROG dx only, Markus 2026-12-20) ---------------------------
+# Only for spins whose package list has it (apps/Proton VPN.md: edition dx, hardware tuxedo/rog).
+# Everywhere else Proton's apps are optional home installs (claude/proton-apps-rpm-handover.md).
+if grep -qx 'proton-vpn-gnome-desktop' "${LISTS}/rpm.txt"; then
+    # Proton's own Fedora repository (apps/Proton VPN.md). Its key is checked against the fingerprint
+    # Proton publishes for this Fedora release before anything from it is trusted; then the
+    # repository's own release package (repo file + key) is checked against that key and installed.
+    FEDORA_REL=$(rpm -E %fedora)
+    PROTON=https://repo.protonvpn.com/fedora-${FEDORA_REL}-stable
+    PROTON_FPR_45=D3AA11B3B1BFB96DF3CA26A2D59CE240EB3EE0B0     # "Proton Technologies AG (Fedora 45)"
+    [[ ${FEDORA_REL} == 45 ]] || { echo "::error::Proton VPN: pin the key fingerprint for Fedora ${FEDORA_REL}"; exit 1; }
+    curl -fsSL -o /tmp/protonvpn.asc "${PROTON}/public_key.asc"
+    export GNUPGHOME=$(mktemp -d)     # /root doesn't exist during the build; gpg needs a home of its own
+    fpr=$(gpg --show-keys --with-colons /tmp/protonvpn.asc | awk -F: '$1 == "fpr" {print $10; exit}')
+    echo "Proton VPN key: ${fpr}"
+    [[ ${fpr} == "${PROTON_FPR_45}" ]] || { echo "::error::Proton VPN key fingerprint is ${fpr}, expected ${PROTON_FPR_45}"; exit 1; }
+    rpm --import /tmp/protonvpn.asc
+    curl -fsSL -o /tmp/protonvpn-release.rpm \
+        "${PROTON}/protonvpn-stable-release/protonvpn-stable-release-1.0.5-1.noarch.rpm"
+    rpm -K /tmp/protonvpn-release.rpm | tee /tmp/protonvpn-release.check
+    grep -qiE 'digests signatures OK|pgp.*ok' /tmp/protonvpn-release.check \
+        || { echo "::error::Proton VPN release package isn't signed with the checked key"; exit 1; }
+    dnf5 -y install /tmp/protonvpn-release.rpm
+    ls /etc/yum.repos.d/ | grep -i proton
+    rm -rf /tmp/protonvpn.asc /tmp/protonvpn-release.rpm /tmp/protonvpn-release.check "${GNUPGHOME}"
+    unset GNUPGHOME
+else
+    echo "Proton VPN: not in this spin"
+fi
 
 dnf5 -y makecache

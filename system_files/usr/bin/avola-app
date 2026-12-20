@@ -13,6 +13,11 @@
 # Apps: claude-desktop  Claude Desktop – AppImage of the community repackaging
 #                       github.com/aaddrick/claude-desktop-debian
 #       vscode          Visual Studio Code – Microsoft's own Linux build (tar.gz)
+#       proton-pass, proton-mail, proton-authenticator
+#                       Proton's own Fedora rpm from proton.me – only after its SHA-512 matches
+#                       the one in Proton's version.json, and only if everything the rpm needs is
+#                       already in the image; otherwise nothing is installed (Markus 2026-12-20,
+#                       claude/proton-apps-rpm-handover.md). Offered by the first-boot helper.
 #
 # Files: ~/.local/share/avola/apps/<app>/ and <app>.version; the menu entry
 # ~/.local/share/applications/avola-<app>.desktop has the same name as the
@@ -29,8 +34,10 @@ DIR=${DATA}/avola/apps
 [[ -e ${DIR} || ! -d ${DATA}/gladsheim/apps || -L ${DATA}/gladsheim ]] || DIR=${DATA}/gladsheim/apps
 DESK=${DATA}/applications
 BIN=${HOME}/.local/bin
-ALL=(claude-desktop vscode)
+ALL=(claude-desktop vscode proton-pass proton-mail proton-authenticator)
 QUIET=0
+CLEANUP=""
+trap '[[ -n ${CLEANUP} ]] && rm -rf "${CLEANUP}"' EXIT
 
 die() { echo "avola-app: $*" >&2; notify "Avola apps" "$*"; exit 1; }
 
@@ -46,6 +53,9 @@ title() {
     case $1 in
         claude-desktop) echo "Claude Desktop" ;;
         vscode)         echo "Visual Studio Code" ;;
+        proton-pass)    echo "Proton Pass" ;;
+        proton-mail)    echo "Proton Mail" ;;
+        proton-authenticator) echo "Proton Authenticator" ;;
         *)              die "unknown app '$1' (known: ${ALL[*]})" ;;
     esac
 }
@@ -138,6 +148,143 @@ Exec="$1/code" --new-window %F
 EOF
 }
 
+# --- Proton's apps: the stable rpm Proton lists in its version.json --------------------------
+# Proton publishes the file and its SHA-512 there (its support page for Proton Authenticator shows
+# the same check by hand). The rpm is unpacked into the home folder – no root, no rpm database.
+# Everything is checked before anything is moved into place: download → SHA-512 → the image has
+# all the rpm needs → unpack → a working menu entry. Any step fails: nothing is installed.
+
+proton_json() {
+    case $1 in
+        proton-pass)          echo https://proton.me/download/PassDesktop/linux/x64/version.json ;;
+        proton-mail)          echo https://proton.me/download/mail/linux/version.json ;;
+        proton-authenticator) echo https://proton.me/download/authenticator/linux/version.json ;;
+    esac
+}
+
+proton_pick() { # version.json on stdin → "<version> <rpm url> sha512:<hex>"; anything odd → exit 1
+    python3 -I -c '
+import json, re, sys
+try:
+    data = json.load(sys.stdin)
+except ValueError:
+    sys.exit("version.json is not valid JSON")
+stable = [r for r in data.get("Releases", []) if isinstance(r, dict) and r.get("CategoryName") == "Stable"]
+if not stable:
+    sys.exit("no stable release in version.json")
+rel = stable[0]                      # newest first, as Flathub reads it
+ver = str(rel.get("Version", ""))
+if not re.fullmatch(r"[0-9][0-9A-Za-z.+~_-]{0,40}", ver):
+    sys.exit("no usable version number")
+rpms = [f for f in rel.get("File", []) if isinstance(f, dict) and str(f.get("Url", "")).endswith(".rpm")]
+if len(rpms) != 1:
+    sys.exit(f"expected one .rpm in the stable release, found {len(rpms)}")
+url = str(rpms[0].get("Url", ""))
+sha = str(rpms[0].get("Sha512CheckSum", "")).lower()
+if not re.fullmatch(r"https://proton\.me/download/[A-Za-z0-9._/-]+\.rpm", url):
+    sys.exit("the rpm is not on proton.me/download")
+if not re.fullmatch(r"[0-9a-f]{128}", sha):
+    sys.exit("no SHA-512 for the rpm")
+print(ver, url, "sha512:" + sha)
+'
+}
+
+latest_proton() { # <app>
+    local json info
+    json=$(curl -fsSL --max-time 30 "$(proton_json "$1")") || die "$(title "$1"): proton.me could not be reached"
+    info=$(proton_pick <<< "${json}" 2>&1) || die "$(title "$1"): ${info} – nothing installed"
+    echo "${info}"
+}
+
+place_rpm() { # <rpm> <new dir> <app> – unpack, but only if the image has everything the rpm needs
+    local rpm=$1 new=$2 app=$3 req name own missing=() msg
+    own=$( { rpm -qp --provides "${rpm}"; rpm -qlp "${rpm}"; } 2>/dev/null | awk '{print $1}')
+    while read -r req; do
+        [[ -n ${req} ]] || continue
+        name=${req%% *}
+        case ${name} in rpmlib\(*|config\(*) continue ;; esac
+        grep -qxF -- "${name}" <<< "${own}" && continue
+        rpm -q --whatprovides "${name}" >/dev/null 2>&1 && continue
+        missing+=("${name}")
+    done < <(rpm -qp --requires "${rpm}" 2>/dev/null | sort -u)
+    (( ${#missing[@]} == 0 )) || die "$(title "${app}") needs parts this image doesn't have (${missing[*]}) – nothing installed"
+    mkdir -p "${new}"
+    (cd "${new}" && rpm2cpio "${rpm}" | cpio -idm --quiet --no-absolute-filenames) \
+        || die "$(title "${app}"): the rpm could not be unpacked – nothing installed"
+    # the menu entry is made (and checked) now, while nothing is in place yet
+    msg=$(desktop_rpm "${new}" "${DIR}/${app}" 2>&1 > "${new}/.avola-menu.desktop") \
+        || die "$(title "${app}"): ${msg##*$'\n'} – nothing installed"
+}
+
+desktop_rpm() { # <unpacked dir> <final dir> – the rpm's own menu entry, pointed at the home folder
+    python3 -I - "$1" "$2" <<'PY'
+import glob, os, re, sys
+root, final = os.path.realpath(sys.argv[1]), sys.argv[2]
+entries = sorted(glob.glob(os.path.join(root, "usr/share/applications/*.desktop")))
+if not entries:
+    sys.exit("the rpm has no menu entry")
+lines = open(entries[0], encoding="utf-8", errors="replace").read().splitlines()
+
+def resolve(cmd):
+    path = cmd if cmd.startswith("/") else "/usr/bin/" + cmd
+    for _ in range(16):                       # the rpm's links point at /usr/…, /opt/…
+        full = root + path
+        if not os.path.islink(full):
+            break
+        target = os.readlink(full)
+        path = target if target.startswith("/") else os.path.normpath(os.path.join(os.path.dirname(path), target))
+    full = os.path.realpath(root + path)
+    if not full.startswith(root + os.sep) or not (os.path.isfile(full) and os.access(full, os.X_OK)):
+        sys.exit(f"the program {cmd} is not in the rpm")
+    with open(full, "rb") as f:
+        script = f.read(2) == b"#!"
+    if script:                                # a start script must not call the rpm's own files by /usr path
+        body = open(full, encoding="utf-8", errors="replace").read().split("\n", 1)[-1]
+        for p in sorted(set(re.findall(r"/(?:usr|opt)/[^\s\"'$;|&)]+", body))):
+            if os.path.exists(root + p):
+                sys.exit(f"its start script calls {p} – it only works installed system-wide")
+    return final + full[len(root):]
+
+def icon(name):
+    if name.startswith("/"):
+        return final + name if os.path.isfile(root + name) else name
+    best = None
+    for f in glob.glob(os.path.join(root, "usr/share/icons/hicolor/*/apps/" + glob.escape(name) + ".*")) + \
+             glob.glob(os.path.join(root, "usr/share/pixmaps/" + glob.escape(name) + ".*")):
+        size = re.search(r"/(\d+)x\d+/", f)
+        score = 10**6 if f.endswith(".svg") else int(size.group(1)) if size else 1
+        if best is None or score > best[0]:
+            best = (score, f)
+    return final + best[1][len(root):] if best else name
+
+out, section = [], None
+for line in lines:
+    if line.startswith("["):
+        section = line
+    key = line.split("=", 1)[0].strip()
+    if key in ("TryExec", "DBusActivatable"):
+        continue
+    if key == "Exec":
+        words = line.split("=", 1)[1].split()
+        if not words:
+            sys.exit("empty Exec line in the menu entry")
+        if any(not re.fullmatch(r"[A-Za-z0-9%_=.,:/+-]+", a) for a in words[1:]):
+            sys.exit("unexpected arguments in the menu entry")
+        line = "Exec=" + " ".join(['"' + resolve(words[0].strip('"')) + '"'] + words[1:])
+    elif key == "Icon" and section == "[Desktop Entry]":
+        line = "Icon=" + icon(line.split("=", 1)[1].strip())
+    out.append(line)
+print("\n".join(out))
+PY
+}
+
+for _app in proton-pass proton-mail proton-authenticator; do
+    eval "latest_${_app}() { latest_proton ${_app}; }
+          place_${_app}() { place_rpm \"\$1\" \"\$2\" ${_app}; }
+          desktop_${_app}() { cat \"\$1/.avola-menu.desktop\"; }"
+done
+unset _app
+
 # --- Actions --------------------------------------------------------------------
 
 install_app() { # <app> <force: 0|1>
@@ -152,12 +299,16 @@ install_app() { # <app> <force: 0|1>
     notify "${name}" "Downloading ${ver} …"
     mkdir -p "${DIR}" "${DESK}"
     tmp=$(mktemp -d "${DIR}/.download-XXXXXX")
+    CLEANUP=${tmp}                       # also removed when a check stops the install (die → exit)
     trap 'rm -rf "${tmp}"' RETURN
     file=${tmp}/$(basename "${url%%\?*}")
     curl -fL --retry 3 --max-time 1800 -o "${file}" "${url}" || die "${name}: download failed"
-    if [[ -n ${sha:-} ]]; then
-        echo "${sha}  ${file}" | sha256sum -c --quiet - || die "${name}: checksum does not match"
-    fi
+    case ${sha:-} in
+        "")       ;;
+        sha512:*) echo "${sha#sha512:}  ${file}" | sha512sum -c --quiet - \
+                      || die "${name}: the download's SHA-512 does not match – nothing installed" ;;
+        *)        echo "${sha}  ${file}" | sha256sum -c --quiet - || die "${name}: checksum does not match" ;;
+    esac
     "place_${app}" "${file}" "${tmp}/new"
     # Swap in the new version; a running copy keeps its open files
     rm -rf "${DIR}/${app}.old"
@@ -250,7 +401,7 @@ case ${cmd} in
         title "${app}" >/dev/null
         flock -w 600 9 || die "another avola-app is still running"
         install_app "${app}" 1
-        [[ ${2:-} == --launch ]] && launch "${app}"
+        if [[ ${2:-} == --launch ]]; then launch "${app}"; fi
         ;;
     remove)
         flock -w 600 9 || die "another avola-app is still running"
@@ -262,7 +413,7 @@ case ${cmd} in
         [[ -t 1 ]] || QUIET=1          # from the timer: no "downloading" pop-ups
         for app in "${apps[@]}"; do
             [[ $(installed_version "${app}") == - ]] && continue
-            install_app "${app}" 0 || echo "${app}: update failed"
+            ( install_app "${app}" 0 ) || echo "${app}: update failed"   # a refused one doesn't stop the rest
         done
         # Homebrew (avola-brew), if it was set up – same daily timer
         if [[ ${1:-all} == all ]] && command -v avola-brew >/dev/null; then
@@ -279,6 +430,6 @@ case ${cmd} in
         write_menu "${1:?usage: avola-app write-menu <dir> < menu.txt}"
         ;;
     *)
-        sed -n '2,22p' "$0"; exit 1
+        sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d'; exit 1
         ;;
 esac

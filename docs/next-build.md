@@ -165,3 +165,23 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
   none on by default. App note `apps/Burn My Windows.md`.
   - Shell pinned `1e1744a` (Effects box + `avola-effects`; ids `kwin6_effect_<nick with _>` checked against
     all 18 built effects). Includes Supernova 2026.12.4, focus blur and the login button (`4d3331a`).
+
+## Proton apps (Markus 20 Dec, `claude/proton-apps-rpm-handover.md`) – pushed [skip ci] 20 Dec 10:20 for the daily build
+- **Proton VPN only in TUXEDO dx / ROG dx:** `apps/Proton VPN.md` → `edition: dx`, `hardware: [tuxedo, rog]`
+  (mini loses it); `00-repos.sh` adds Proton's repository only for spins whose list has it; 60-system.sh
+  fails the build if a spin without it still has the rpm or a Proton repo file.
+- **Proton Pass / Mail / Authenticator as home installs** in `avola-app` (`install proton-pass|proton-mail|
+  proton-authenticator`, daily updates with the same checks): Proton's `version.json` → first Stable release →
+  its one `.rpm` on `proton.me/download/…` → SHA-512 must match → every requirement of the rpm must already be
+  in the image (`rpm -q --whatprovides`) → unpacked without root (`rpm2cpio | cpio`) → the rpm's own menu
+  entry pointed at the home folder. Any step fails: nothing installed, message in the notification. A refused
+  update keeps the installed version and doesn't stop the other apps. Tested locally with stand-ins
+  (`tests/proton-app-test.sh` in the build chat's workspace: 29 checks); the real downloads only in the VM.
+  The first-boot helper (not built yet) calls these.
+- Fixed on the way: `avola-app install <app>` without `--launch` ended with exit status 1; the help text
+  was cut off.
+- **Proton VPN as a home install: not built** – see the report in the project doc (root daemon, Python
+  libraries from Fedora, NetworkManager rights). Waiting for Markus's decision / a VM test on mini.
+- VM checks (after the build): on dx Proton VPN as before; on mini no Proton VPN, no Proton repo.
+  `avola-app install proton-pass` (and mail, authenticator): installs, starts from the menu, sign-in works;
+  `avola-app list` shows the version; `avola-app remove proton-pass` leaves nothing.
