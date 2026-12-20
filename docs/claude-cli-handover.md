@@ -23,8 +23,9 @@ git -C ~/themes remote set-url origin https://github.com/Markus-Peter/Avola-OS-T
 ```
 
 (Adjust the paths to where the clones are.) Since 2026-12-19 the commands are `avola-*` (the
-`gladsheim-*` names still work), the folders `/usr/share/avola`, `/var/lib/avola`, `/etc/avola`. The build freeze ends
-when Markus says "rename done" – until then no pushes or new branches.
+`gladsheim-*` names still work), the folders `/usr/share/avola`, `/var/lib/avola`, `/etc/avola`. **The rename is done –
+there is no push freeze any more** (over since 2026-12-19). The normal rules apply: explain before pushing, push only
+after Markus's OK.
 
 ---
 
