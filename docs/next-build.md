@@ -237,7 +237,8 @@ Flathub, Gear Lever, `avola-app`, `avola-brew`, Podman (user Quadlets); dx-only 
 
 ## Found in the 20 Dec build logs – waiting for Markus
 - **mini has no FUSE 2** (`fuse`, `fuse-libs` missing; dx has both). Old AppImages won't start on mini through
-  Gear Lever. Proposal: note "AppImage Support" with `fuse` + `fuse-libs`, edition mini.
+  Gear Lever. **Markus 20 Dec 22:52: yes** – note `apps/AppImage Support.md` (rpm `fuse` + `fuse-libs`, edition
+  mini, pushed [skip ci] by the shell chat); rides with the next build. Check: the FUSE report shows both on mini.
 - Image switcher progress check (Markus 20 Dec 15:42: build chat fixes it) – Linux-Apps `5a4d445` asks bootc with
   fd 3 instead of 1 (bootc refuses 0–2); pinned, pushed [skip ci] for the daily build. 47-image-switcher.sh's own
   report still asks with fd 1 – changed to 3 as well. VM check: Update shows "… MB of … · about … left".
