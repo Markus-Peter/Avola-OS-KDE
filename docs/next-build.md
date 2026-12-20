@@ -186,7 +186,7 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
   `avola-app install proton-pass` (and mail, authenticator): installs, starts from the menu, sign-in works;
   `avola-app list` shows the version; `avola-app remove proton-pass` leaves nothing.
 
-## PTLA prerequisites (shell chat, `claude/welcome-helper-windows-apps-handover.md` §9, 20 Dec 13:15) – local commit, NOT pushed, no build without Markus's go
+## PTLA prerequisites (shell chat, `claude/welcome-helper-windows-apps-handover.md` §9, 20 Dec 13:15) – built 20 Dec (45.20261220.1/.2)
 - **Windows apps on dx (all hardware):** `apps/Windows Apps Support.md` – Fedora's `freerdp` (FreeRDP 3) for
   WinBoat; Podman, podman-compose, KVM were already in dx. 60-system.sh checks that dx has `xfreerdp3` or
   `xfreerdp` and prints which one + its version.
@@ -206,7 +206,7 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
 - VM checks after the build: dx – `xfreerdp3 --version` (or `xfreerdp`); both – Gear Lever in the menu after
   the first login; WinBoat itself needs nested virtualisation or the TUXEDO.
 
-## Next build (Markus OK'd 20 Dec 13:41, `claude/next-build-handover-2026-12-20-progress-splash-clamav.md`) – local commit
+## Built 20 Dec: dx 45.20261220.1, mini 45.20261220.2 (`claude/next-build-handover-2026-12-20-progress-splash-clamav.md`)
 - **Pins:** shell `c831fd7` (one-time splash fix in `avola-first-look`: a user's old `Theme=org.kde.breeze.desktop`
   in `~/.config/ksplashrc` becomes `avola-afterlogin` once; logo rule in its CLAUDE.md); Linux-Apps `1fba11d`
   (Bootc Image Switcher progress bar via `bootc --progress-fd`), now `b20bf6e` (adds only PTLA-portal's catalogue and
@@ -234,3 +234,9 @@ login. **In the same build, and not earlier**, first boot becomes Flathub + Gear
 - the `brew` auto-setup (`avola-brew` itself stays – PTLA-portal uses it).
 PTLA-portal then offers them as "★ Highly recommended", installed the same ways. It needs from the image: Flatpak +
 Flathub, Gear Lever, `avola-app`, `avola-brew`, Podman (user Quadlets); dx-only apps are greyed out on mini.
+
+## Found in the 20 Dec build logs – waiting for Markus
+- **mini has no FUSE 2** (`fuse`, `fuse-libs` missing; dx has both). Old AppImages won't start on mini through
+  Gear Lever. Proposal: note "AppImage Support" with `fuse` + `fuse-libs`, edition mini.
+- Image switcher: its progress check asks bootc with fd 1, which bootc always refuses – fix belongs to Linux-Apps
+  (ask with fd 3); the window falls back to a bar without numbers. Details: `claude/ptla-portal-handover.md`.
