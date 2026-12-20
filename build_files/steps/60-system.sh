@@ -112,6 +112,13 @@ done
 /usr/bin/avola-app list > /tmp/avola-app-list      # not piped into grep -q (SIGPIPE, lessons-learned)
 grep -qx $'proton-pass\t-' /tmp/avola-app-list && rm /tmp/avola-app-list
 rpm -q --whatprovides 'libgtk-3.so.0()(64bit)' >/dev/null     # the requirement check works here
+# Windows apps (apps/Windows Apps Support.md, dx): WinBoat calls the host's xfreerdp3 or xfreerdp
+if grep -qx 'freerdp' "${LISTS}/rpm.txt"; then
+    if command -v xfreerdp3 >/dev/null; then echo "FreeRDP: xfreerdp3"
+    elif command -v xfreerdp >/dev/null; then echo "FreeRDP: xfreerdp"
+    else echo "::error::freerdp is installed but has no xfreerdp3/xfreerdp for WinBoat"; exit 1; fi
+    xfreerdp3 --version 2>/dev/null || xfreerdp --version 2>/dev/null || true
+fi
 # Proton VPN is in the image only where its note says so (TUXEDO/ROG dx); elsewhere no repo, no rpm
 if ! grep -qx 'proton-vpn-gnome-desktop' "${LISTS}/rpm.txt"; then
     if rpm -q proton-vpn-gnome-desktop >/dev/null 2>&1 || compgen -G '/etc/yum.repos.d/*[Pp]roton*' >/dev/null; then

@@ -40,7 +40,8 @@ small changes queued to ride along with the next build.
   version tags stay `45.YYYYMMDD`, people read "Avola OS KDE 26.12.19 alpha".
 - Licences: nothing that may not be redistributed goes into the image
   (Claude Desktop, VS Code → `source: menu`, installed by `avola-app`);
-  no libdvdcss; never recolour brand logos. See lessons-learned "Licences".
+  no libdvdcss; Avola never ships or shows recoloured logos; users may tint their own icons
+  locally (PTLA). See lessons-learned "Licences".
 
 ## How the repo works
 

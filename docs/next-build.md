@@ -166,7 +166,7 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
   - Shell pinned `1e1744a` (Effects box + `avola-effects`; ids `kwin6_effect_<nick with _>` checked against
     all 18 built effects). Includes Supernova 2026.12.4, focus blur and the login button (`4d3331a`).
 
-## Proton apps (Markus 20 Dec, `claude/proton-apps-rpm-handover.md`) – pushed [skip ci] 20 Dec 10:20 for the daily build
+## Proton apps (Markus 20 Dec, `claude/proton-apps-rpm-handover.md`) – built in 45.20261220.0 (daily build 20 Dec)
 - **Proton VPN only in TUXEDO dx / ROG dx:** `apps/Proton VPN.md` → `edition: dx`, `hardware: [tuxedo, rog]`
   (mini loses it); `00-repos.sh` adds Proton's repository only for spins whose list has it; 60-system.sh
   fails the build if a spin without it still has the rpm or a Proton repo file.
@@ -185,3 +185,23 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
 - VM checks (after the build): on dx Proton VPN as before; on mini no Proton VPN, no Proton repo.
   `avola-app install proton-pass` (and mail, authenticator): installs, starts from the menu, sign-in works;
   `avola-app list` shows the version; `avola-app remove proton-pass` leaves nothing.
+
+## PTLA prerequisites (shell chat, `claude/welcome-helper-windows-apps-handover.md` §9, 20 Dec 13:15) – local commit, NOT pushed, no build without Markus's go
+- **Windows apps on dx (all hardware):** `apps/Windows Apps Support.md` – Fedora's `freerdp` (FreeRDP 3) for
+  WinBoat; Podman, podman-compose, KVM were already in dx. 60-system.sh checks that dx has `xfreerdp3` or
+  `xfreerdp` and prints which one + its version.
+- **Gear Lever on every image:** `apps/Gear Lever.md` – Flathub `it.mijorus.gearlever`, first-boot Flatpak
+  (avola-flathub), like Obsidian. Manages the AppImages PTLA offers.
+- **Open – mini check:** can AppImages start on mini? Old AppImages need FUSE 2 (`libfuse.so.2` from
+  `fuse-libs`, and libfuse 2 mounts with the `fusermount` program from `fuse`); new ones (static runtime)
+  need only `fusermount3`, which Kinoite has. In the VM: `rpm -q fuse fuse-libs fuse3`. If FUSE 2 is missing:
+  add it to mini (a note "AppImage Support", edition mini) – or tell the shell chat, and PTLA unpacks
+  AppImages like `avola-app` does.
+- **Logo rule** (CLAUDE.md, lessons-learned "Licences"): "Avola never ships or shows recoloured logos; users
+  may tint their own icons locally (PTLA)" replaces "never recolour brand logos".
+- **Later, once PTLA is built** (`Markus-Peter/Linux-Apps` `ptla/`, designed in `317c7f7`, not built yet –
+  nothing to pin or install now): pin Linux-Apps, install `ptla/`; Claude Code's automatic first-login install
+  becomes an opt-in tick in PTLA.
+- Proton: unchanged (`claude/proton-apps-rpm-handover.md`).
+- VM checks after the build: dx – `xfreerdp3 --version` (or `xfreerdp`); both – Gear Lever in the menu after
+  the first login; WinBoat itself needs nested virtualisation or the TUXEDO.

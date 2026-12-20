@@ -336,9 +336,13 @@ before publishing.
 - **Codecs:** full ffmpeg/GStreamer (H.264/H.265 are patent-encumbered) stay in
   the image – common practice in uBlue images, accepted. **libdvdcss stays
   out** (circumvents DVD copy protection, RPM Fusion's "tainted" repo).
-- **Icons:** never recolour or reshape a brand's logo (Firefox, Steam, VS Code,
-  Signal …) – original icon or none. Own drawings only for generic functions.
-  Track source and licence per icon.
+- **Icons:** Avola never ships or shows recoloured logos; users may tint their own
+  icons locally (PTLA's "App icons", Markus 2026-12-20 – replaces "never recolour
+  brand logos"). So the image, the themes and every preview carry a brand's logo
+  (Firefox, Steam, VS Code, Signal …) as it is – original icon or none – and never
+  reshape it; the tinted copies exist only in the user's home folder, made on the
+  user's own choice. Own drawings only for generic functions. Track source and
+  licence per icon.
 - The dock/menu entry name stays the same before and after a menu install
   (`gladsheim-<app>.desktop`; the user's copy overrides the image's), so a
   pinned dock icon installs first and launches afterwards.
