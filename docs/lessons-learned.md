@@ -625,3 +625,14 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
   impossible in a container build; dnf5 then fails the whole transaction. Install Proton's packages
   in their own transaction with `tsflags=noscripts` (file triggers still run), print the scripts to
   the log, and `systemctl enable` the service ourselves (10-packages.sh).
+
+## Home installs: checking publishers' downloads without root (Avola, Dec 2026)
+- **Sublime Text's rpm** is signed with an old SHA-1 key that current rpm refuses to import ("Hash algorithm SHA1 not
+  available"), and installing the rpm fails with "does not verify: no digest". Use the tarball + its `.asc` instead,
+  checked with `gpgv` against Sublime HQ's key – fetched once by the build, fingerprint pinned.
+- **OpenAI's ChatGPT rpm** carries its repository key in its own install script (base64 → /etc/pki/rpm-gpg); rpm-ostree
+  can't even parse that file (unarmored). Without root: pin the fingerprint, take the key out of the script text,
+  `gpgv` the repository's `repomd.xml.asc`, then follow the checksums repomd → primary → rpm. When searching an install
+  script for a base64 block, a heredoc marker like `KEY` is base64-shaped too – drop end lines until it decodes.
+- `gpg ... | awk '{…; exit}'` under `set -o pipefail` kills the script silently (SIGPIPE, like `grep -q`): let awk read
+  everything, and add `|| var=""`.

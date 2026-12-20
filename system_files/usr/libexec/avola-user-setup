@@ -4,7 +4,8 @@
 # the user's home, once. Without network it waits up to 2 minutes, then gives
 # up quietly and tries again at the next login.
 #
-# Known entries (apps/*.md with source: first-login):
+# Known entries (apps/*.md with source: first-login) – since the PTLA-portal build none is listed
+# (PTLA-portal offers Claude Code as an opt-in tick); the mechanism stays:
 #   claude-code   Claude Code CLI, official installer → ~/.local/bin/claude
 set -uo pipefail
 
@@ -53,6 +54,19 @@ while read -r item; do
             ;;
     esac
 done < "${LIST}"
+
+# Dropbox's menu entry: the image hides it (PTLA-portal installs Dropbox, Markus 2026-12-20); once
+# Dropbox is installed in this home, the user gets the original entry back (a user copy wins over
+# the hidden one). Removing ~/.dropbox-dist removes it again.
+for f in /usr/share/avola/dropbox/*.desktop; do
+    [[ -f ${f} ]] || continue
+    mine=${XDG_DATA_HOME:-$HOME/.local/share}/applications/$(basename "${f}")
+    if [[ -d ${HOME}/.dropbox-dist ]]; then
+        [[ -e ${mine} ]] || { mkdir -p "$(dirname "${mine}")"; cp "${f}" "${mine}"; }
+    elif [[ -f ${mine} ]] && cmp -s "${f}" "${mine}"; then
+        rm -f "${mine}"
+    fi
+done
 
 # Dropbox (apps/Dropbox.md): once the user has signed in and ~/Dropbox exists, put it in the
 # sidebars of Dolphin (KDE's places file) and Nautilus (GTK bookmarks) – once; removing it there

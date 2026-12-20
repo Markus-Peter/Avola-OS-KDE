@@ -33,6 +33,24 @@ if rpm -q nautilus-dropbox >/dev/null 2>&1; then
     cat /tmp/dropbox-ext.txt; rm -f /tmp/dropbox-ext.txt
     # the Dropbox program is downloaded per user on first start – never part of the image
     test ! -e /usr/lib64/dropbox-dist && test ! -e /opt/dropbox
+    # Its menu entry starts that download – PTLA-portal is the one place that does it now (Markus
+    # 2026-12-20): the image's entry is hidden; avola-user-setup gives a user the original back
+    # once Dropbox is installed in their home (~/.dropbox-dist). The launcher itself stays.
+    command -v dropbox
+    rpm -ql dropbox nautilus-dropbox | grep -E '\.desktop$' | sort -u > /tmp/dropbox-desktop.txt || true
+    echo "Dropbox's desktop files:"; cat /tmp/dropbox-desktop.txt
+    install -d /usr/share/avola/dropbox
+    while read -r f; do
+        [[ ${f} == /usr/share/applications/*.desktop && -f ${f} ]] || continue
+        install -m 0644 "${f}" "/usr/share/avola/dropbox/$(basename "${f}")"    # the original, for avola-user-setup
+        sed -i '/^NoDisplay=/d; /^\[Desktop Entry\]/a NoDisplay=true' "${f}"
+        grep -qx 'NoDisplay=true' "${f}"
+    done < /tmp/dropbox-desktop.txt
+    compgen -G '/usr/share/avola/dropbox/*.desktop' >/dev/null || { echo "::error::no Dropbox menu entry found to hide"; exit 1; }
+    if grep -q '^/etc/xdg/autostart/' /tmp/dropbox-desktop.txt; then
+        echo "NOTE: the dropbox package has an autostart entry:"; grep '^/etc/xdg/autostart/' /tmp/dropbox-desktop.txt
+    fi
+    rm -f /tmp/dropbox-desktop.txt
 fi
 
 # --- Nautilus and its helpers ---------------------------------------------------------

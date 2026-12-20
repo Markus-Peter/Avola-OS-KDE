@@ -6,7 +6,8 @@ edition: mini
 hardware: [all]
 ---
 For command-line tools (app policy: Helix, Vim, Codex CLI, Ollama …).
-Not in the image: `avola-brew setup` – or simply typing `brew` – installs
-a pinned Homebrew release into `/home/linuxbrew/.linuxbrew` on first use. Its
+Not in the image: PTLA-portal offers it (Markus 2026-12-20) – it runs `avola-brew setup`, which
+installs a pinned Homebrew release into `/home/linuxbrew/.linuxbrew`. Typing `brew` before that
+only says so (no automatic setup any more). Its
 tools come after the system's on the PATH. Updated daily with the
 avola-app timer. (Markus, 2026-12-12)

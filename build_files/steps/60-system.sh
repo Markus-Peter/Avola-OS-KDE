@@ -85,23 +85,43 @@ test ! -e "${T}/var/lib/avola/login/theme.conf.user" && test ! -e "${T}/var/lib/
 unset AVOLA_LOGIN_SYNC_ROOT PKEXEC_UID
 rm -rf "${T}"
 
-# The spin's lists for the first-boot / first-login helpers
+# The spin's lists for the first-boot / first-login helpers (since the PTLA-portal build: first
+# boot = Flathub + Gear Lever only; the first-login list is empty – PTLA-portal offers the rest)
 install -Dm644 "${LISTS}/flatpak.txt"     /usr/share/avola/flatpaks.txt
 install -Dm644 "${LISTS}/first-login.txt" /usr/share/avola/first-login.txt
 install -Dm644 "${LISTS}/spin.env"        /usr/share/avola/spin.env
-install -Dm644 "${LISTS}/menu.txt"        /usr/share/avola/menu.txt
+rm -f /usr/share/avola/menu.txt
 
-# Apps the image may not include (licences): "click to install" entries in
-# the app menu; avola-app fetches them into the user's home on request.
+# Home installs (avola-app): PTLA-portal is the one place that offers them (Markus 2026-12-20) –
+# no "… – click to install" entries in the menu any more, from the image or anyone else
 chmod +x /usr/bin/avola-app
-/usr/bin/avola-app write-menu /usr/share/applications < "${LISTS}/menu.txt"
-while read -r app; do      # the image's own install entries (the shell ships other avola-* ones)
-    [[ -n ${app} ]] || continue
-    grep -q "^Exec=avola-app install ${app} " "/usr/share/applications/avola-${app}.desktop"
-    grep -qx 'NoDisplay=true' "/usr/share/applications/gladsheim-${app}.desktop"
-done < "${LISTS}/menu.txt"
+grep -l -E '^Exec=(/usr/bin/)?(avola|gladsheim)-app install' /usr/share/applications/*.desktop > /tmp/installers.txt || true
+if [[ -s /tmp/installers.txt ]]; then cat /tmp/installers.txt; echo "::error::'click to install' menu entries left"; exit 1; fi
+rm -f /tmp/installers.txt
+/usr/bin/avola-app list > /tmp/avola-app-list
+for app in claude-desktop vscode proton-pass proton-mail proton-authenticator sublime-text chatgpt; do
+    grep -qx "${app}"$'\t-' /tmp/avola-app-list || { echo "::error::avola-app doesn't know ${app}"; exit 1; }
+done
+rm -f /tmp/avola-app-list
+# Sublime Text: Sublime HQ's public key, fetched once here and checked against the fingerprint
+# avola-app pins – avola-app then checks every download's signature against this copy (gpgv)
+SUBLIME_FPR=$(sed -n 's/^SUBLIME_FPR=//p' /usr/bin/avola-app)
+[[ ${SUBLIME_FPR} == *ADAE6AD28A8F901A ]]                       # Sublime HQ's key id, as gpg shows it
+export GNUPGHOME=$(mktemp -d)
+curl -fsSL --retry 3 -o /tmp/sublimehq-pub.gpg https://download.sublimetext.com/sublimehq-pub.gpg
+gpg --batch --show-keys --with-colons /tmp/sublimehq-pub.gpg > /tmp/sublime-key.txt
+awk -F: '$1 == "fpr"' /tmp/sublime-key.txt; grep '^uid' /tmp/sublime-key.txt | cut -d: -f10
+grep -q "^fpr:::::::::${SUBLIME_FPR}:" /tmp/sublime-key.txt \
+    || { echo "::error::Sublime HQ's key does not have the pinned fingerprint ${SUBLIME_FPR}"; exit 1; }
+install -d /usr/share/avola/keys
+gpg --batch --dearmor < /tmp/sublimehq-pub.gpg > /usr/share/avola/keys/sublimehq-pub.gpg
+chmod 0644 /usr/share/avola/keys/sublimehq-pub.gpg
+gpg --batch --show-keys --with-colons /usr/share/avola/keys/sublimehq-pub.gpg > /tmp/sublime-key.txt
+grep -q "^fpr:::::::::${SUBLIME_FPR}:" /tmp/sublime-key.txt      # the copy avola-app uses
+rm -rf "${GNUPGHOME}" /tmp/sublimehq-pub.gpg /tmp/sublime-key.txt; unset GNUPGHOME
+command -v gpgv xz >/dev/null
 # …and nothing of them in the image itself
-for p in claude-desktop claude-desktop-unofficial code; do
+for p in claude-desktop claude-desktop-unofficial code sublime-text chatgpt; do
     if rpm -q "${p}" >/dev/null 2>&1; then echo "::error::${p} must not be in the image"; exit 1; fi
 done
 # Proton's apps as home installs (claude/proton-apps-rpm-handover.md): avola-app unpacks Proton's

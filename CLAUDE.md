@@ -39,7 +39,8 @@ small changes queued to ride along with the next build.
   `ID=avola`, `ID_LIKE=fedora`, **keep `VERSION_ID=45`** (dnf, repos, toolbox);
   version tags stay `45.YYYYMMDD`, people read "Avola OS KDE 26.12.19 alpha".
 - Licences: nothing that may not be redistributed goes into the image
-  (Claude Desktop, VS Code → `source: menu`, installed by `avola-app`);
+  (Claude Desktop, VS Code, Sublime Text, ChatGPT → `source: ptla`: PTLA-portal offers them,
+  `avola-app` installs them into the home folder);
   no libdvdcss; Avola never ships or shows recoloured logos; users may tint their own icons
   locally (PTLA). See lessons-learned "Licences".
 
@@ -48,7 +49,7 @@ small changes queued to ride along with the next build.
 | Path | What |
 |---|---|
 | `spins/*.md` | one note per image: base, Fedora release, edition, hardware |
-| `apps/*.md` | one note per app: source (rpm, github-rpm, flatpak, first-login, menu, build-step), edition, hardware |
+| `apps/*.md` | one note per app: source (rpm, github-rpm, flatpak, first-login, ptla, build-step), edition, hardware |
 | `Software.base` | Obsidian table view over `apps/` |
 | `build_files/apps.py` | the only reader of the notes: `check`, `matrix`, `table`, `lists` |
 | `Containerfile` | stage `lists` runs apps.py for the spin; the image stage runs `build_files/build.sh` |

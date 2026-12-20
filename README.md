@@ -30,9 +30,10 @@ all apps as a table, with a view per spin. Every build also writes a
 
 - **mini** = Fedora Kinoite 45 + TUXEDO drivers (built into the image) +
   TUXEDO Control Center, Nautilus, Firefox, full codecs, Git, GitHub CLI,
-  Kröhnkite tiling; Obsidian from Flathub after the first boot; Claude Code in
-  your home at first login; Claude Desktop and VS Code as "click to install"
-  menu entries; Homebrew on first use (`brew`).
+  Kröhnkite tiling, Gear Lever (Flathub, after the first boot) and **PTLA-portal**
+  ("Portal to Lovely Apps"), the one place to add apps: Flatpaks, Claude Code, Claude
+  Desktop, VS Code, Sublime Text, ChatGPT, the Proton apps, Dropbox, Homebrew … – it
+  opens by itself once, at the first login; nothing else installs by itself.
 - **dx** = mini + Steam (GameMode, MangoHud, Gamescope), virtual machines
   (virt-manager, libvirt, QEMU), developer tools (Distrobox, podman-compose,
   `docker` = Podman, …), Tailscale, VPN tools, HP printing; GPU memory for AI

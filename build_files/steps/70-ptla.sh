@@ -1,0 +1,52 @@
+#!/usr/bin/bash
+# PTLA-portal ("Portal to Lovely Apps", Markus-Peter/Linux-Apps ptla/, Markus 2026-12-20) – the one
+# place to add apps: Flatpaks (system Flathub, Flatpak's own prompt), home installs (avola-app),
+# Homebrew (avola-brew), Dropbox (the dropbox launcher), Claude Code, web apps. Opens by itself only
+# at the first login (autostart entry; `ptla --first-login` exits once the welcome was seen).
+# Built in the Containerfile's "linuxapps" stage (build_files/linux-apps.sh); 47-image-switcher.sh
+# already copied /linuxapps/root/usr – here (after 60-system.sh put avola-app/avola-brew in place,
+# after 69-homebrew.sh): its /etc part, the config, and the checks.
+set -xeuo pipefail
+
+test -x /usr/bin/ptla
+chmod 0755 /usr/bin/ptla /usr/libexec/ptla/backend
+install -Dm644 /linuxapps/root/etc/xdg/autostart/ptla-first-login.desktop /etc/xdg/autostart/ptla-first-login.desktop
+grep -qx 'Exec=ptla --first-login' /etc/xdg/autostart/ptla-first-login.desktop
+desktop-file-validate /usr/share/applications/io.github.markuspeter.PTLA.desktop /etc/xdg/autostart/ptla-first-login.desktop || true
+
+# The edition only changes wording – whether a dx app can be ticked depends on its needs.commands
+printf '{"edition": "%s"}\n' "${EDITION}" > /usr/share/ptla/config.json
+python3 -I -c 'import json,sys; assert json.load(open(sys.argv[1]))["edition"] == sys.argv[2]' /usr/share/ptla/config.json "${EDITION}"
+
+# Every library the app needs is in the image (Qt Quick, Controls, Network – no Qt headers here)
+ldd /usr/bin/ptla > /tmp/ptla-ldd.txt
+if grep -q 'not found' /tmp/ptla-ldd.txt; then grep 'not found' /tmp/ptla-ldd.txt; echo "::error::ptla misses libraries"; exit 1; fi
+rm -f /tmp/ptla-ldd.txt
+
+# The backend answers as a fresh user would see it: the whole catalogue (17 pages), this edition
+T=$(mktemp -d)
+HOME=${T} XDG_STATE_HOME=${T}/state XDG_DATA_HOME=${T}/data /usr/libexec/ptla/backend status > "${T}/status.json"
+python3 -I - "${T}/status.json" "${EDITION}" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+pages = d["pages"]
+apps = [a for p in pages for a in p.get("apps", [])]
+assert len(pages) == 17, f"{len(pages)} pages, expected 17"
+assert d["edition"] == sys.argv[2], d["edition"]
+can = sum(1 for a in apps if a.get("can"))
+print(f"PTLA-portal: {len(pages)} pages, {len(apps)} apps, {can} can be ticked on {sys.argv[2]}")
+for a in apps:
+    if not a.get("can") and a.get("whyKind") != "later":
+        print(f"  greyed: {a.get('name')}: {a.get('why')}")
+PY
+rm -rf "${T}"
+
+# What it calls on this image (report; the home installs and Homebrew must exist on every spin)
+for c in flatpak avola-app avola-brew dropbox konsole kreadconfig6 kwriteconfig6 bootc-image-switcher plasma-discover; do
+    command -v "${c}" >/dev/null || { echo "::error::PTLA-portal needs ${c}"; exit 1; }
+done
+systemctl is-enabled avola-flathub.timer      # Flathub itself is added at boot (avola-flathub)
+echo "dx needs on ${EDITION}:"
+for c in clamscan podman-compose xfreerdp distrobox protonvpn-app; do
+    printf '  %-15s %s\n' "${c}" "$(command -v "${c}" || echo missing)"
+done

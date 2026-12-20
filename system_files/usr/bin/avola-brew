@@ -9,7 +9,8 @@
 #   avola-brew update    brew update + upgrade (avola-app's daily timer)
 #   avola-brew status
 #
-# Typing `brew` before setup runs the setup first (/usr/bin/brew).
+# PTLA-portal offers the setup (it opens it in a Konsole window). Typing `brew` before setup only
+# says so (/usr/bin/brew) – no automatic setup since the PTLA-portal build (Markus 2026-12-20).
 # The first install uses a pinned Homebrew release (tag + commit, checked);
 # afterwards `brew update` moves it to Homebrew's newest release by itself.
 set -euo pipefail

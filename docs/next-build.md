@@ -222,7 +222,7 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
   "Downloading · … MB of … · about … left · …%"; on dx `clamscan --version`, `systemctl status clamav-freshclam`
   inactive + disabled, `free -h` without a clamd; Gear Lever in the menu.
 
-## Rides with the PTLA-portal build (Markus 20 Dec, `claude/ptla-portal-handover.md`) – NOT before
+## Rides with the PTLA-portal build (Markus 20 Dec, `claude/ptla-portal-handover.md`) – DONE in the PTLA-portal build below
 PTLA-portal ("Portal to Lovely Apps", the former first-boot helper; technical id `ptla`, Linux-Apps `ptla/`) isn't
 built yet. When it is: pin Linux-Apps, install `ptla/`, menu entry "PTLA-portal", opens by itself only at the first
 login. **In the same build, and not earlier**, first boot becomes Flathub + Gear Lever only – remove:
@@ -241,3 +241,39 @@ Flathub, Gear Lever, `avola-app`, `avola-brew`, Podman (user Quadlets); dx-only 
 - Image switcher progress check (Markus 20 Dec 15:42: build chat fixes it) – Linux-Apps `5a4d445` asks bootc with
   fd 3 instead of 1 (bootc refuses 0–2); pinned, pushed [skip ci] for the daily build. 47-image-switcher.sh's own
   report still asks with fd 1 – changed to 3 as well. VM check: Update shows "… MB of … · about … left".
+
+## PTLA-portal build (Markus OK'd 20 Dec 17:27, `claude/bar-colours-ptla-v1-build-handover.md`) – local commit, ask before building
+- **Pins:** shell `fc17b8b` (colours in the bar: icons Text/Accent/Partner, dock halo Accent/Partner – `avola-partner`;
+  round dock halo; watch row always shown; focus blur without the Yggdrasil flash; focus blur v0.4), Linux-Apps
+  `3283bdf` (PTLA-portal v1; Image Switcher unchanged since `5a4d445`). Check list: `BarColoursBox.qml`,
+  `/usr/bin/avola-partner`.
+- **PTLA-portal** built in the `linuxapps` stage (`build_files/linux-apps.sh`), installed by `70-ptla.sh` (after
+  60-system, so `avola-app`/`avola-brew` are there): `/usr/bin/ptla`, `/usr/libexec/ptla/backend`, catalogue, logo
+  template, menu entry "PTLA-portal", `/etc/xdg/autostart/ptla-first-login.desktop`; `/usr/share/ptla/config.json` =
+  `{"edition": "dx"|"mini"}`. Checks: no missing libraries (ldd), backend status as a fresh user = 17 pages + the
+  edition, every command it calls exists; the dx needs (clamscan, podman-compose, xfreerdp, distrobox, protonvpn-app) are
+  printed per spin.
+- **First boot = Flathub + Gear Lever only.** New note source `ptla` ("offered by PTLA-portal, never installed by
+  itself") replaces `menu` (removed from apps.py) and is used by Obsidian, Claude Code, Claude Desktop, VS Code,
+  Sublime Text, ChatGPT. `first-login.txt` is empty; `avola-user-setup` keeps the mechanism and the Dropbox part.
+- **No "… – click to install" entries any more:** `avola-app write-menu` and the hidden `gladsheim-<app>` aliases are
+  gone; 60-system.sh fails the build if any menu entry still runs `avola-app install`. Installed apps keep their entries;
+  a dock pin to a never-installed placeholder disappears.
+- **Dropbox:** the launcher stays; Fedora's Dropbox menu entry is hidden in the image (original kept in
+  `/usr/share/avola/dropbox/`), `avola-user-setup` gives it back to a user once `~/.dropbox-dist` exists.
+- **`brew`:** no automatic setup – before Homebrew is set up it only points to PTLA-portal / `avola-brew setup`.
+- **New `avola-app` recipes** (tested locally with real gpg signatures – `tests/sublime-chatgpt-test.sh`, 22 checks; the
+  Proton tests still pass):
+  - `sublime-text`: version from Sublime HQ's update check, tarball + `.asc`, `gpgv` against Sublime HQ's key; the build
+    fetches that key once (60-system.sh) and checks it has the pinned fingerprint `1EDDE2CDFC025D17F6DA9EC0ADAE6AD28A8F901A`
+    (key id ADAE6AD28A8F901A as Sublime's forum shows it – **the full fingerprint is from memory; the build stops if
+    the real key differs**). Not their rpm (SHA-1-signed, refused by current rpm).
+  - `chatgpt`: OpenAI's signed repository – pinned key `3BFA0E4AE8B8CC16A2D9BA684A3B4A566C4660E4` (taken from the rpm's
+    install script), signed `repomd.xml` → package list → rpm checksum, then Proton's rpm checks. **May be refused** if
+    the rpm needs packages the image lacks – VM test.
+  - Generic rpm change: a start script that calls the rpm's own `/usr`/`/opt` files is now pointed into the home folder
+    (ChatGPT's `codex-launcher`) instead of refused.
+- VM checks: first login → PTLA-portal opens once (not again at the next login); Add apps lists 17 pages; on mini dx
+  apps greyed; no "click to install" entries in the menu; `brew` without Homebrew only prints the hint; install Sublime
+  Text and ChatGPT from PTLA-portal (ChatGPT may say which parts are missing); Dropbox from PTLA-portal, then its menu
+  entry at the next login.
