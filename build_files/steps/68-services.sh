@@ -46,11 +46,19 @@ if rpm -q clamav-freshclam >/dev/null 2>&1; then
     echo "ClamAV units:"; cat /tmp/clamav-units
     while read -r f; do
         u=${f##*/}
+        if [[ -L ${f} ]]; then        # another name for a unit in the list (clamonacc → clamav-clamonacc)
+            echo "  ${u}: alias of $(readlink "${f}")"; continue
+        fi
         systemctl disable "${u}" 2>/dev/null || true
         state=$(systemctl is-enabled "${u}" 2>/dev/null || true)
-        case ${state} in enabled|enabled-runtime|alias|linked) echo "::error::${u} is ${state}"; exit 1 ;; esac
+        case ${state} in enabled|enabled-runtime|linked|linked-runtime) echo "::error::${u} is ${state}"; exit 1 ;; esac
         echo "  ${u}: ${state}"
     done < /tmp/clamav-units
+    # …and nothing of them is pulled in by a target (the real proof that nothing starts by itself)
+    if compgen -G '/etc/systemd/system/*.wants/*clam*' >/dev/null || compgen -G '/usr/lib/systemd/system/*.wants/*clam*' >/dev/null; then
+        ls -l /etc/systemd/system/*.wants/*clam* /usr/lib/systemd/system/*.wants/*clam* 2>/dev/null
+        echo "::error::a ClamAV unit is still wanted by a target"; exit 1
+    fi
     rm -f /tmp/clamav-units
     command -v clamscan && command -v freshclam
     # /var/lib/clamav on machines installed before this image (image /var is used only at install)
