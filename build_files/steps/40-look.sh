@@ -163,6 +163,7 @@ for f in /usr/bin/avola-theme /usr/bin/avola-layout /usr/bin/avola-buttons \
          /usr/bin/avola-themes /usr/libexec/avola-theme-system \
          /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/ThemeGallery.qml \
          /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/WatchBox.qml \
+         /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/EffectsBox.qml /usr/bin/avola-effects \
          /usr/share/plasma/wallpapers/org.avola.desktop/contents/ui/AccentScene.qml \
          /usr/share/plasma/wallpapers/org.avola.desktop/contents/shaders/accent.frag.qsb \
          /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/Sleek.qml \

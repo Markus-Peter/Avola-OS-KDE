@@ -163,5 +163,5 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
   in `/usr/share/kwin/effects/kwin6_effect_*` (folder/Id with underscores: energize-a →
   `kwin6_effect_energize_a`; upstream's Glide left out), licences in `/usr/share/licenses/burn-my-windows/`,
   none on by default. App note `apps/Burn My Windows.md`.
-  - The shell's Effects box (`1e1744a`) isn't pushed yet – the effects are in the image, the switch comes
-    with the next shell pin.
+  - Shell pinned `1e1744a` (Effects box + `avola-effects`; ids `kwin6_effect_<nick with _>` checked against
+    all 18 built effects). Includes Supernova 2026.12.4, focus blur and the login button (`4d3331a`).
