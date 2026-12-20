@@ -29,9 +29,15 @@ mkdir -p "$(dirname "${CONF}")"
         title=$(grep -m1 '^# ' "${note}" | sed 's/^# //; s/"/\\"/g')
         echo "\"${id}\" = \"${title:-${id}}\""
     done
+    echo
+    echo '# The Avola menu'"'"'s look: buttons, drop-downs, tags and cards follow its Roundness (Linux-Apps 68a916c)'
+    echo '[look]'
+    echo 'roundness_file    = "~/.local/state/avola/bar-buttons"'
+    echo 'roundness_key     = "radius"'
+    echo 'roundness_default = 100'
 } > "${CONF}"
 cat "${CONF}"
-python3 -I -c 'import tomllib,sys; c=tomllib.load(open(sys.argv[1],"rb")); assert c["images"] and c["registry"]' "${CONF}"
+python3 -I -c 'import tomllib,sys; c=tomllib.load(open(sys.argv[1],"rb")); assert c["images"] and c["registry"]; l=c["look"]; assert l["roundness_key"]=="radius" and l["roundness_default"]==100 and l["roundness_file"].endswith("/avola/bar-buttons")' "${CONF}"
 
 # the polkit actions must parse, and none may allow without asking
 python3 -I - <<'PY'

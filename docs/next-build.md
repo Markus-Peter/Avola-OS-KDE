@@ -128,3 +128,16 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
   VM check: the app starts from the menu, sign-in works (password kept in KDE Wallet), connect /
   disconnect, the tray icon in Plasma's tray, kill switch on → off leaves no `pvpn-*` connection,
   colours dark + gold like the other GTK apps.
+
+## After 45.20261219.6 (built 19 Dec 23:50) – queued 20 Dec
+- **Supernova 2026.12.4 support** (project doc `claude/supernova-2026-12-4-build-handover.md`) – local
+  commit, NOT pushed, no build without Markus's go:
+  - Themes `2086198` (colour-maker 4: colour lists, pointer template; `b9fcf58` splashes with the small
+    Avola logo; `1e4d41d` accent wallpapers). The image's colour-maker test passes with it; the Avola
+    files the image installs are unchanged.
+  - Shell `f64b0b6` (colour lists, painted pointers, accent wallpapers + watch, theme's splash or
+    avola-afterlogin). All 48 checked files present; check list + WatchBox, AccentScene, accent shader.
+  - Linux-Apps `68a916c` (image switcher grows with the window, follows the Avola menu's Roundness);
+    47-image-switcher.sh writes `[look]` into its config.toml (checked with tomllib).
+  - Supernova 2026.12.4 is released by the themes chat only after this image is out.
+  - VM checks: section 5 of the doc.
