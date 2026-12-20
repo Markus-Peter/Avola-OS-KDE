@@ -56,7 +56,7 @@ systemctl enable bootc-image-switcher-expire.timer
 
 # Progress bar (Linux-Apps 4e7ec9a): the helper uses bootc's --progress-fd when this answers 0,
 # otherwise it falls back to the plain call (bar without numbers) – report only.
-if bootc upgrade --progress-fd 1 --help >/dev/null 2>&1; then
+if bootc upgrade --progress-fd 3 --help >/dev/null 2>&1; then   # bootc refuses fds 0–2
     echo "bootc --progress-fd: supported ($(bootc --version 2>/dev/null))"
 else
     echo "bootc --progress-fd: NOT supported ($(bootc --version 2>/dev/null)) – the switcher shows a bar without numbers"
