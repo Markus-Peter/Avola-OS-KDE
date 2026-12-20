@@ -36,6 +36,41 @@ else
     systemctl disable avola-groups.service 2>/dev/null || true
 fi
 
+# --- ClamAV (dx, apps/ClamAV.md): scanner + freshclam for ClamUI – nothing runs by itself ------------
+if rpm -q clamav-freshclam >/dev/null 2>&1; then
+    for p in clamd clamav-server clamav-data; do      # no daemon, no definitions in the image
+        if rpm -q "${p}" >/dev/null 2>&1; then echo "::error::${p} must not be in the image"; exit 1; fi
+    done
+    rpm -ql clamav clamav-freshclam clamav-filesystem 2>/dev/null \
+        | grep -E '^/usr/lib/systemd/system/[^/]+\.(service|timer|socket|path)$' > /tmp/clamav-units || true
+    echo "ClamAV units:"; cat /tmp/clamav-units
+    while read -r f; do
+        u=${f##*/}
+        systemctl disable "${u}" 2>/dev/null || true
+        state=$(systemctl is-enabled "${u}" 2>/dev/null || true)
+        case ${state} in enabled|enabled-runtime|alias|linked) echo "::error::${u} is ${state}"; exit 1 ;; esac
+        echo "  ${u}: ${state}"
+    done < /tmp/clamav-units
+    rm -f /tmp/clamav-units
+    command -v clamscan && command -v freshclam
+    # /var/lib/clamav on machines installed before this image (image /var is used only at install)
+    systemd-tmpfiles --cat-config > /tmp/tmpfiles.txt 2>/dev/null   # a file, not a pipe into grep -q (SIGPIPE)
+    if ! grep -qE '^[dDvqQ][^ ]*[[:space:]]+/var/lib/clamav/?[[:space:]]' /tmp/tmpfiles.txt && [[ -d /var/lib/clamav ]]; then
+        stat -c 'd /var/lib/clamav %a %U %G -' /var/lib/clamav > /usr/lib/tmpfiles.d/avola-clamav.conf
+        systemd-tmpfiles --cat-config > /tmp/tmpfiles.txt 2>/dev/null
+    fi
+    grep -E '/var/lib/clamav' /tmp/tmpfiles.txt || { echo "::error::nothing recreates /var/lib/clamav"; exit 1; }
+    rm -f /tmp/tmpfiles.txt
+    # Report only (handover): what Fedora's freshclam.conf says about who may update
+    echo "freshclam.conf:"; grep -E '^(Example|DatabaseOwner|DatabaseDirectory|UpdateLogFile|NotifyClamd)' /etc/freshclam.conf || true
+    ls -ld /var/lib/clamav || true
+fi
+
+# --- FUSE for AppImages (report only, every spin): old AppImages need FUSE 2 (fuse-libs + fuse's
+# fusermount), new ones only fusermount3 – answers the mini check for Gear Lever (next-build.md)
+echo "FUSE packages:"; rpm -q fuse fuse-libs fuse3 fuse3-libs || true
+ls -l /usr/bin/fusermount /usr/bin/fusermount3 2>&1 || true
+
 # --- fstab reread after Fedora Atomic's boot-time edit (all spins, Markus 2026-12-19) ---------
 # Stops util-linux's "(hint) your fstab has been modified" (e.g. during bootc upgrade).
 test -f /usr/lib/systemd/system/avola-fstab-reload.service

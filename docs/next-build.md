@@ -205,3 +205,19 @@ Queued for the next build (Markus 2026-12-19, local commits, push with the next 
 - Proton: unchanged (`claude/proton-apps-rpm-handover.md`).
 - VM checks after the build: dx – `xfreerdp3 --version` (or `xfreerdp`); both – Gear Lever in the menu after
   the first login; WinBoat itself needs nested virtualisation or the TUXEDO.
+
+## Next build (Markus OK'd 20 Dec 13:41, `claude/next-build-handover-2026-12-20-progress-splash-clamav.md`) – local commit
+- **Pins:** shell `c831fd7` (one-time splash fix in `avola-first-look`: a user's old `Theme=org.kde.breeze.desktop`
+  in `~/.config/ksplashrc` becomes `avola-afterlogin` once; logo rule in its CLAUDE.md); Linux-Apps `1fba11d`
+  (Bootc Image Switcher progress bar via `bootc --progress-fd`; `ptla/` design only – the image still takes only
+  `bootc-image-switcher/`). 47-image-switcher.sh reports whether Fedora 45's bootc has `--progress-fd`.
+- **ClamAV on dx:** `apps/ClamAV.md` – `clamav` + `clamav-freshclam` (Fedora's name since 2023, was `clamav-update`;
+  it also stands in for `clamav-data`, so no definitions in the image). 68-services.sh: no `clamd` /
+  `clamav-server` / `clamav-data`; every ClamAV unit disabled, build fails if one is enabled; tmpfiles.d keeps
+  `/var/lib/clamav`; prints Fedora's `freshclam.conf` owner lines (report only – ClamUI's Fedora note).
+- **FUSE report** in every spin's log (`rpm -q fuse fuse-libs fuse3 fuse3-libs`) – answers the mini check for
+  Gear Lever without a VM.
+- Together with the PTLA prerequisites above (FreeRDP on dx, Gear Lever, logo rule).
+- VM checks: log in once → Avola's splash (not KDE's) from the second login on; image switcher Update shows
+  "Downloading · … MB of … · about … left · …%"; on dx `clamscan --version`, `systemctl status clamav-freshclam`
+  inactive + disabled, `free -h` without a clamd; Gear Lever in the menu.
