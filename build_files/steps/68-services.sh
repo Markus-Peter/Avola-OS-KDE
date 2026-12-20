@@ -81,10 +81,11 @@ if rpm -q docker-ce >/dev/null 2>&1; then
     [[ $(systemctl is-enabled docker.socket) == enabled ]]
     [[ $(systemctl is-enabled docker.service 2>/dev/null || true) != enabled ]] \
         || { echo "::error::docker.service must start only through its socket"; exit 1; }
+    # Docker CE makes its group in %pre, which never reaches /etc/group on an image system – then
+    # docker.socket fails at boot (lessons-learned). Our sysusers.d entry makes it at every boot.
+    grep -qx 'g docker -' /usr/lib/sysusers.d/avola-docker.conf
     if getent group docker; then
         [[ -z $(getent group docker | cut -d: -f4) ]] || { echo "::error::the docker group must have no members"; exit 1; }
-    else
-        echo "docker group: created at boot (sysusers)"
     fi
     docker --version; command -v dockerd-rootless-setuptool.sh
 fi
@@ -96,7 +97,13 @@ for u in cockpit.socket cockpit.service incus.socket incus.service incus-user.so
     case ${st} in enabled|enabled-runtime) echo "::error::${u} is ${st} – must stay off until switched on"; exit 1 ;; esac
     [[ -z ${st} ]] || echo "  ${u}: ${st}"
 done
-echo "Bluefin DX additions:"; rpm -q incus cockpit rocm-hip bpftrace ydotool input-remapper ddcutil powertop android-tools \
+# ROCm stays out (4.8 GiB; local AI uses Vulkan – lessons-learned "ROCm"): fail if any ROCm package got in
+rpm -qa --qf '%{NAME}\n' > /tmp/all-rpms.txt
+if grep -E '^(rocm|hip-|hipblas|rocblas|rocsolver|rocfft|miopen|rccl)' /tmp/all-rpms.txt; then
+    echo "::error::ROCm packages got into the image – Avola uses Vulkan"; exit 1
+fi
+rm -f /tmp/all-rpms.txt
+echo "Bluefin DX additions:"; rpm -q incus cockpit bpftrace ydotool input-remapper ddcutil powertop android-tools \
     samba plasma-vault gocryptfs cryfs cascadia-code-fonts fish zsh foo2zjs p7zip virt-v2v 2>&1 || true
 
 # --- FUSE for AppImages (report only, every spin): old AppImages need FUSE 2 (fuse-libs + fuse's

@@ -284,8 +284,10 @@ Every app Bluefin dx ships and Avola dx lacks (`ublue-os/bluefin` 86422ce), each
 needs the kernel, a system service, a device or a login shell; otherwise through PTLA-portal. Full table and what was
 left out (and why): project doc `claude/app-policy-all-builds.md` §9.
 - **New image notes (dx):** Docker CE (replaces podman-docker – Markus chose it over the Dec 9 policy; repo key pinned
-  in 00-repos.sh; docker.socket on; nobody in the docker group), Incus, Cockpit (socket off), ROCm (hardware amd/tuxedo;
-  admins into `render` via avola-groups), Performance Tools, Input Tools (ydotool – Markus 20 Dec, daemon off),
+  in 00-repos.sh; docker.socket on; the group comes from our sysusers.d entry, as the Valhalla lesson says; nobody in
+  the docker group), Incus, Cockpit (socket off) (
+  **ROCm left out – Markus 20 Dec 19:55, as decided before: 4.8 GiB, local AI uses Vulkan; the build fails if a ROCm
+  package gets in**), Performance Tools, Input Tools (ydotool – Markus 20 Dec, daemon off),
   Mice and Monitors, Laptop Power Tools, Phone Tools, Office Network and Domain Login, Encrypted Folders (Plasma Vault
   + CryFS/gocryptfs), Programmer Fonts, Shells, Extra Printer Drivers, System Extras. Development Tools and Virtual
   Machines got Bluefin's extras.
@@ -293,8 +295,7 @@ left out (and why): project doc `claude/app-policy-all-builds.md` §9.
   podman-tui (Homebrew); Flatpak Builder, Piper (Flatpak). PTLA-portal's catalogue doesn't have them yet → shell chat.
 - 68-services.sh: Docker checks; Cockpit, Incus, Samba, autofs, ydotool must stay off; prints which of the new packages
   are in (`rpm -q`).
-- **Expect:** the image grows (ROCm, virt-v2v, Docker, Samba, Cockpit – about 1.5–2.5 GB, to measure); a package name
+- **Expect:** the image grows (virt-v2v, Docker, Samba, Cockpit – roughly 1 GB, to measure); a package name
   that doesn't exist in Fedora 45 stops the build in 10-packages.sh (fix and rebuild, 5-attempt rule).
-- VM checks: `docker run hello-world` with `sudo`, and rootless (`dockerd-rootless-setuptool.sh install`); `rocminfo`
-  on the TUXEDO; Plasma Vault creates a CryFS vault; Dolphin → folder → Properties → Share (Samba); `ddcutil detect`;
+- VM checks: `docker run hello-world` with `sudo`, and rootless (`dockerd-rootless-setuptool.sh install`); Plasma Vault creates a CryFS vault; Dolphin → folder → Properties → Share (Samba); `ddcutil detect`;
   `sudo systemctl enable --now cockpit.socket` → https://localhost:9090.
