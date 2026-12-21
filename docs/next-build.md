@@ -312,7 +312,7 @@ Markus wants more PTLA-portal work first; the shell chat may send a newer Linux-
 - VM checks: Update shows MB and time left; Proton VPN on dx reads "Part of Avola ✓"; Piper tickable on dx.
 
 ## Next pins (shell chat 21 Dec 01:30, `claude/next-pins-2026-12-21-night-handover.md`) – local commit, ask before building
-- shell `7acffc6`: animations button / calm mode (`avola-animations`), dock halo in a partner colour with downloaded
+- shell `3bf95c8` (was `7acffc6`; adds: accent wallpapers no longer blank after a login): animations button / calm mode (`avola-animations`), dock halo in a partner colour with downloaded
   themes, Terminal Table line icons, fastfetch's Doorway mark (`avola-fastfetch-logo`, `/etc/xdg/fastfetch/config.jsonc`).
 - Linux-Apps `95da5e3`: PTLA-portal's real app icons in `/usr/share/ptla/icons` (20 png + 1 svg; Apache-2.0 / MIT / GPL-3.0
   per SOURCES.json, never recoloured), no blank icons after a theme change, tray icons in App icons.
