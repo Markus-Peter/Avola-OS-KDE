@@ -318,8 +318,8 @@ Markus wants more PTLA-portal work first; the shell chat may send a newer Linux-
   per SOURCES.json, never recoloured), no blank icons after a theme change, tray icons in App icons.
 - Themes stays `d398398`. New checks: animations status `on`, fastfetch config + 13-line mark, Glyph.qml, ≥ 20 icons.
 
-## Next pins (shell chat 21 Dec 22:35, `claude/next-pins-2026-12-21-evening-handover.md`) – local commit, ask before building
-- shell `60984d3`: Avola Center world clock (orbit / map with night shadow / watches; city search from Natural Earth,
+## Next pins (shell chat 21 Dec 22:52, `claude/next-pins-2026-12-21-late-handover.md`) – Markus's OK given, building
+- shell `3fe6cd6` (60984d3 + the halo nudge `avola-dock nudge`): Avola Center world clock (orbit / map with night shadow / watches; city search from Natural Earth,
   public domain), lock button, bars On the edge, settings rearranged in folds, side panels (`avola-sidepanels`, KDE's
   Quick launch), the menu's switches at login (`avola-menu-login`).
 - Linux-Apps `dd7c2d7`: KDE's tray icons in the bar-icon colour (login check `ptla --retint --if-changed`, new autostart

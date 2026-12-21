@@ -232,6 +232,7 @@ test -f /etc/xdg/autostart/avola-menu-login.desktop
 test -d /usr/share/plasma/plasmoids/org.kde.plasma.quicklaunch
 test -f /usr/share/plasma/plasmoids/org.avola.center/contents/shaders/night.frag.qsb
 test -f /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/SidePanelsBox.qml
+grep -q 'nudge)' /usr/bin/avola-dock                # halo nudge (shell 3fe6cd6)
 command -v ksystemstats || test -x /usr/libexec/ksystemstats || find /usr -name 'ksystemstats*' -type f | grep -q .
 # Avola settings asks for the admin password through pkexec (polkit)
 command -v pkexec
