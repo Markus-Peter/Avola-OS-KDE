@@ -1,9 +1,12 @@
 ---
 name: fastfetch
-source: ptla
-id: brew:fastfetch
-edition: dx
+source: rpm
+id: fastfetch
+edition: mini
 hardware: [all]
 ---
-System summary in the terminal. No kernel or system access needed, so not in the image: PTLA-portal offers it (brew fastfetch).
-From Bluefin DX's list (Markus 2026-12-20: every app Bluefin dx has and Avola dx lacks – in the image when it needs the kernel, a system service, a device or a login shell; otherwise through PTLA-portal).
+System summary in the terminal. Markus 2026-12-21: in both images ("the file size is small, and gives a
+good system overview") – Fedora's package, no longer through PTLA-portal / Homebrew. Its look comes from the
+KDE shell: `/etc/xdg/fastfetch/config.jsonc` (Avola's Doorway mark in the theme colours, fastfetch's default
+modules) and `avola-fastfetch-logo`.
+Before (2026-12-20): from Bluefin DX's list, offered by PTLA-portal (brew fastfetch).
