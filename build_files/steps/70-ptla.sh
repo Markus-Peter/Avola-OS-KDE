@@ -29,6 +29,10 @@ fi
 echo "plasma-changeicons: ${found}"
 install -Dm644 /linuxapps/root/etc/xdg/autostart/ptla-first-login.desktop /etc/xdg/autostart/ptla-first-login.desktop
 grep -qx 'Exec=ptla --first-login' /etc/xdg/autostart/ptla-first-login.desktop
+# Login check after an image update (Linux-Apps 0bd6240): redraws tinted icons only when colours,
+# choices or the image changed
+install -Dm644 /linuxapps/root/etc/xdg/autostart/ptla-retint.desktop /etc/xdg/autostart/ptla-retint.desktop
+grep -qx 'Exec=ptla --retint --if-changed' /etc/xdg/autostart/ptla-retint.desktop
 desktop-file-validate /usr/share/applications/io.github.markuspeter.PTLA.desktop /etc/xdg/autostart/ptla-first-login.desktop || true
 
 # The edition only changes wording – whether a dx app can be ticked depends on its needs.commands

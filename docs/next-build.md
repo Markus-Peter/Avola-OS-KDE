@@ -317,3 +317,12 @@ Markus wants more PTLA-portal work first; the shell chat may send a newer Linux-
 - Linux-Apps `95da5e3`: PTLA-portal's real app icons in `/usr/share/ptla/icons` (20 png + 1 svg; Apache-2.0 / MIT / GPL-3.0
   per SOURCES.json, never recoloured), no blank icons after a theme change, tray icons in App icons.
 - Themes stays `d398398`. New checks: animations status `on`, fastfetch config + 13-line mark, Glyph.qml, ≥ 20 icons.
+
+## Next pins (shell chat 21 Dec 22:35, `claude/next-pins-2026-12-21-evening-handover.md`) – local commit, ask before building
+- shell `60984d3`: Avola Center world clock (orbit / map with night shadow / watches; city search from Natural Earth,
+  public domain), lock button, bars On the edge, settings rearranged in folds, side panels (`avola-sidepanels`, KDE's
+  Quick launch), the menu's switches at login (`avola-menu-login`).
+- Linux-Apps `dd7c2d7`: KDE's tray icons in the bar-icon colour (login check `ptla --retint --if-changed`, new autostart
+  `ptla-retint.desktop` – installed by 70-ptla.sh now), Bootc Image Switcher's own disc icon.
+- Themes stays `d398398`. New checks: the retint autostart, avola-lock / avola-sidepanels / avola-menu-login + its
+  autostart, Quick launch widget, world clock shader, SidePanelsBox.qml, the switcher's icon and its Icon= line.

@@ -225,6 +225,13 @@ test -x /usr/bin/avola-motion-split            # Midgard's living wallpapers (sh
 test -f /etc/xdg/fastfetch/config.jsonc
 [[ $(HOME=/tmp /usr/bin/avola-fastfetch-logo --plain | wc -l) -eq 13 ]]
 test -f /usr/share/plasma/plasmoids/org.avola.terminaltable/contents/ui/Glyph.qml
+# Shell 60984d3: lock button, side panels (KDE's Quick launch widget), the menu's switches at login,
+# world clock
+test -x /usr/bin/avola-lock && test -x /usr/bin/avola-sidepanels && test -x /usr/libexec/avola-menu-login
+test -f /etc/xdg/autostart/avola-menu-login.desktop
+test -d /usr/share/plasma/plasmoids/org.kde.plasma.quicklaunch
+test -f /usr/share/plasma/plasmoids/org.avola.center/contents/shaders/night.frag.qsb
+test -f /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/SidePanelsBox.qml
 command -v ksystemstats || test -x /usr/libexec/ksystemstats || find /usr -name 'ksystemstats*' -type f | grep -q .
 # Avola settings asks for the admin password through pkexec (polkit)
 command -v pkexec

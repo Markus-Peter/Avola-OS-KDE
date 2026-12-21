@@ -61,3 +61,7 @@ if bootc upgrade --progress-fd 3 --help >/dev/null 2>&1; then   # bootc refuses 
 else
     echo "bootc --progress-fd: NOT supported ($(bootc --version 2>/dev/null)) – the switcher shows a bar without numbers"
 fi
+
+# Its own app icon (Linux-Apps dd7c2d7): three stacked discs in the desktop's colours
+test -f /usr/share/icons/hicolor/scalable/apps/io.github.markuspeter.BootcImageSwitcher.svg
+grep -qx 'Icon=io.github.markuspeter.BootcImageSwitcher' /usr/share/applications/io.github.markuspeter.BootcImageSwitcher.desktop
