@@ -639,3 +639,6 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
 - **Fedora 45 package names differ from Bluefin's list** (Avola build 20 Dec): `iotop` is `iotop-c`; `p7zip` and
   `p7zip-plugins` are provided by `7zip-standalone`. dnf installs the provider, but `rpm -q <old name>` fails – so app
   notes must use the real package names (10-packages.sh checks them with `rpm -q`).
+- **Plasma 6 widgets with C++ code** (Quick launch, and others from kdeplasma-addons) are plugin files
+  `/usr/lib64/qt6/plugins/plasma/applets/<id>.so`, not folders under `/usr/share/plasma/plasmoids/` – check both
+  (build 21 Dec stopped on a check that looked only in the folder).
