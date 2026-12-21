@@ -14,6 +14,10 @@ chmod 0644 /usr/libexec/ptla/ways.py          # imported by the backend, never r
 # App icons in theme colours (v2): rendered through QIcon → Qt's SVG image plugin; switched with KDE's
 # own plasma-changeicons, which PTLA-portal looks for in these three places
 rpm -q qt6-qtsvg
+# The apps' real icons (Linux-Apps 5e38611, monthly workflow; sources + licences in SOURCES.json)
+icons=$(find /usr/share/ptla/icons -maxdepth 1 -name '*.png' | wc -l)
+echo "PTLA-portal icons: ${icons} png + $(find /usr/share/ptla/icons -maxdepth 1 -name '*.svg' | wc -l) svg"
+(( icons >= 20 )) || { echo "::error::PTLA-portal's app icons are missing"; exit 1; }
 found=""
 for p in /usr/libexec/plasma-changeicons /usr/lib/plasma-changeicons /usr/lib64/libexec/plasma-changeicons; do
     [[ -x ${p} ]] && { found=${p}; break; }

@@ -220,6 +220,11 @@ if ! find /usr/lib64/qt6/qml/org/kde/ksysguard/sensors -name qmldir 2>/dev/null 
 fi
 find /usr/lib64/qt6/qml/org/kde/ksysguard/sensors -name qmldir | grep -q .
 test -x /usr/bin/avola-motion-split            # Midgard's living wallpapers (shell c6f3517)
+# Shell 7acffc6: calm mode and fastfetch's Doorway mark (fastfetch itself comes from PTLA-portal)
+[[ $(HOME=/tmp /usr/bin/avola-animations status) == on ]]
+test -f /etc/xdg/fastfetch/config.jsonc
+[[ $(HOME=/tmp /usr/bin/avola-fastfetch-logo --plain | wc -l) -eq 13 ]]
+test -f /usr/share/plasma/plasmoids/org.avola.terminaltable/contents/ui/Glyph.qml
 command -v ksystemstats || test -x /usr/libexec/ksystemstats || find /usr -name 'ksystemstats*' -type f | grep -q .
 # Avola settings asks for the admin password through pkexec (polkit)
 command -v pkexec
