@@ -642,3 +642,5 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
 - **Plasma 6 widgets with C++ code** (Quick launch, and others from kdeplasma-addons) are plugin files
   `/usr/lib64/qt6/plugins/plasma/applets/<id>.so`, not folders under `/usr/share/plasma/plasmoids/` – check both
   (build 21 Dec stopped on a check that looked only in the folder).
+- `ls a b | grep .` under `set -o pipefail` fails when one of the paths is missing (ls exits 2) even though grep found
+  the other – the Quick launch check failed that way on 21 Dec. Test files with `[[ -f ]]` / `[[ -d ]]`.

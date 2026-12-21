@@ -230,8 +230,10 @@ test -f /usr/share/plasma/plasmoids/org.avola.terminaltable/contents/ui/Glyph.qm
 test -x /usr/bin/avola-lock && test -x /usr/bin/avola-sidepanels && test -x /usr/libexec/avola-menu-login
 test -f /etc/xdg/autostart/avola-menu-login.desktop
 # KDE's Quick launch widget (side panels): Plasma 6 installs widgets with C++ code as a plugin file
-ls -d /usr/share/plasma/plasmoids/org.kde.plasma.quicklaunch /usr/lib64/qt6/plugins/plasma/applets/org.kde.plasma.quicklaunch.so 2>/dev/null \
-    | grep . || { rpm -ql kdeplasma-addons | grep -i quicklaunch; echo "::error::KDE's Quick launch widget is missing"; exit 1; }
+# (a plain test – `ls` of two paths exits 2 when one is missing, which fails a pipe under pipefail)
+if [[ -f /usr/lib64/qt6/plugins/plasma/applets/org.kde.plasma.quicklaunch.so ]]; then echo "Quick launch: plugin"
+elif [[ -d /usr/share/plasma/plasmoids/org.kde.plasma.quicklaunch ]]; then echo "Quick launch: plasmoid folder"
+else echo "::error::KDE's Quick launch widget is missing"; exit 1; fi
 test -f /usr/share/plasma/plasmoids/org.avola.center/contents/shaders/night.frag.qsb
 test -f /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/SidePanelsBox.qml
 grep -q 'nudge)' /usr/bin/avola-dock                # halo nudge (shell 3fe6cd6)
