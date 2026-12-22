@@ -1,8 +1,10 @@
 [Unit]
-Description=Avola OS: update apps installed with avola-app (Claude Desktop, VS Code) and Homebrew
+Description=Avola OS: update apps installed with avola-app and PTLA-portal (Claude Desktop, VS Code, Flatpak files, npm, Podman services, AppImages, Flathub), and Homebrew
 After=network-online.target
 
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/avola-app update all
+# PTLA's daily update (Linux-Apps 16c51c7); "-" so a PTLA problem never fails the unit
+ExecStart=-/usr/libexec/ptla/backend update
 Nice=10
