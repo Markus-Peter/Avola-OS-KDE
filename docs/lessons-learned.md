@@ -666,6 +666,13 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
 - **Key: Meta+A** (Markus 2026-12-22). Meta+H was the first idea, but Kröhnkite (in the image) uses Meta+H/J/K/L,
   D, F, I, M, R, T, Return, comma and dot; KDE has Meta+V (clipboard), E, W, G, L. 72-dictation.sh fails if
   another menu entry or KWin script claims Meta+A. Check new shortcuts against `res/shortcuts.qml` of Kröhnkite.
+- **Plasma's compiled-in defaults are invisible to the build:** Meta+A is plasmashell's "Walk through
+  activities" (action `next activity`, plasma-desktop `switcherbackend.cpp`), so KDE never gave it to dictation
+  (VM 2026-12-22). `/etc/xdg/kglobalshortcutsrc` doesn't help – kglobalacceld opens the file as SimpleConfig.
+  `avola-dictation-shortcut.service` (user, before KWin) writes the user's own file: that action → `none`
+  (unless the user chose a key), dictation → Meta+A. The build tries it on a scratch home. A new Meta
+  shortcut needs a VM check: `busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel
+  action i <Qt key code>` names the owner (Meta+A = 268435521).
 - Probe (fedora:45 container, 4 cores, no GPU): Parakeet v3 Q8 transcribed 6.5 s of speech in about 1 s.
 - **`cmd | grep -q` fails under pipefail** when the output is longer than grep needs: grep exits at the first
   match, the writer gets SIGPIPE (exit 141) and the step dies although the check passed (daily build

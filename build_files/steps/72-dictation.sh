@@ -73,10 +73,44 @@ systemctl --global enable voxtype.service
 grep -qx 'X-KDE-Shortcuts=Meta+A' /usr/share/applications/avola-dictation.desktop
 desktop-file-validate /usr/share/applications/avola-dictation.desktop || echo "::warning::desktop-file-validate complains about avola-dictation.desktop"
 echo "Dictation: Voxtype ${VOXTYPE_VERSION}, dotool $(rpm -q --qf '%{VERSION}' dotool), Meta+A, model downloaded on first use"
-# Meta+A must not be claimed elsewhere (Meta+H was Kröhnkite's): other menu entries, KWin scripts
-if grep -rlx 'X-KDE-Shortcuts=.*Meta+A\b.*' /usr/share/applications | grep -v avola-dictation.desktop; then
+# Meta+A must not be claimed elsewhere (Meta+H was Kröhnkite's): other menu entries, KDE's
+# shortcut component files, KWin scripts. Plasma's own defaults are compiled in and can't be read
+# here – the one we know (plasmashell "Walk through activities" = Meta+A, found in the VM
+# 2026-12-22) is freed at login by avola-dictation-shortcut, tested below.
+if grep -rlx 'X-KDE-Shortcuts=.*Meta+A\b.*' /usr/share/applications /usr/share/kglobalaccel 2>/dev/null | grep -v avola-dictation.desktop; then
     echo "::error::another menu entry claims Meta+A"; exit 1
 fi
 if grep -rl 'sequence: "Meta+A"' /usr/share/kwin/scripts /usr/share/kwin-wayland/scripts 2>/dev/null; then
     echo "::error::a KWin script claims Meta+A"; exit 1
 fi
+
+# Login step that frees Meta+A from Plasma's "Walk through activities" and gives it to dictation –
+# tried on a scratch home with KDE's own kreadconfig6/kwriteconfig6
+bash -n /usr/libexec/avola-dictation-shortcut
+grep -qx 'ExecStart=/usr/libexec/avola-dictation-shortcut' /usr/lib/systemd/user/avola-dictation-shortcut.service
+systemctl --global enable avola-dictation-shortcut.service
+[[ $(systemctl --global is-enabled avola-dictation-shortcut.service) == enabled ]]
+sc_home=$(mktemp -d)
+read_sc() { HOME=${sc_home} XDG_CONFIG_HOME=${sc_home}/.config kreadconfig6 --file kglobalshortcutsrc "$@"; }
+mkdir -p "${sc_home}/.config"
+printf '[plasmashell]\nnext activity=Meta+A,Meta+A,Walk through activities\nprevious activity=Meta+Shift+A,Meta+Shift+A,Walk through activities (Reverse)\n' \
+    > "${sc_home}/.config/kglobalshortcutsrc"
+HOME=${sc_home} XDG_CONFIG_HOME=${sc_home}/.config /usr/libexec/avola-dictation-shortcut
+[[ $(read_sc --group plasmashell --key "next activity") == none,Meta+A,* ]]
+[[ $(read_sc --group plasmashell --key "previous activity") == Meta+Shift+A,* ]]
+[[ $(read_sc --group services --group avola-dictation.desktop --key _launch) == Meta+A ]]
+HOME=${sc_home} XDG_CONFIG_HOME=${sc_home}/.config /usr/libexec/avola-dictation-shortcut                       # second login: no change
+[[ $(read_sc --group plasmashell --key "next activity") == none,Meta+A,* ]]
+# a key the user chose stays theirs
+printf '[plasmashell]\nnext activity=Meta+Ctrl+A,Meta+A,Walk through activities\n[services][avola-dictation.desktop]\n_launch=F9\n' \
+    > "${sc_home}/.config/kglobalshortcutsrc"
+HOME=${sc_home} XDG_CONFIG_HOME=${sc_home}/.config /usr/libexec/avola-dictation-shortcut
+[[ $(read_sc --group plasmashell --key "next activity") == Meta+Ctrl+A,* ]]
+[[ $(read_sc --group services --group avola-dictation.desktop --key _launch) == F9 ]]
+# a brand-new home (no file yet)
+rm -f "${sc_home}/.config/kglobalshortcutsrc"
+HOME=${sc_home} XDG_CONFIG_HOME=${sc_home}/.config /usr/libexec/avola-dictation-shortcut
+[[ $(read_sc --group plasmashell --key "next activity") == none,Meta+A,* ]]
+[[ $(read_sc --group services --group avola-dictation.desktop --key _launch) == Meta+A ]]
+rm -rf "${sc_home}"
+echo "Meta+A: freed from Plasma's activity switcher at login, given to dictation"

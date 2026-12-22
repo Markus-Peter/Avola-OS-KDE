@@ -1,0 +1,25 @@
+#!/usr/bin/bash
+# Avola OS: Meta+A is dictation's key (avola-dictation.desktop → avola-dictate). Plasma's activity
+# switcher has Meta+A as the default of "Walk through activities" (plasmashell, action "next activity"),
+# and KDE never gives a taken key to a second action – so dictation never started (VM 2026-12-22).
+# Run by avola-dictation-shortcut.service before KWin (which hosts KDE's shortcut service) starts:
+#   - "Walk through activities" gets no key – unless the user set a key of their own for it;
+#   - dictation gets Meta+A – unless the user set a key of their own for it.
+# "Walk through activities (Reverse)" (Meta+Shift+A) stays. kglobalshortcutsrc is read without
+# /etc/xdg (kglobalacceld opens it as SimpleConfig), so this has to be the user's own file. Runs at
+# every login and changes nothing once done.
+set -u
+file=kglobalshortcutsrc     # kreadconfig6/kwriteconfig6: ~/.config/kglobalshortcutsrc
+
+activities=$(kreadconfig6 --file "${file}" --group plasmashell --key "next activity")
+if [[ -z ${activities} || ${activities%%,*} == Meta+A ]]; then
+    kwriteconfig6 --file "${file}" --group plasmashell --key "next activity" "none,Meta+A,Walk through activities"
+    echo "Walk through activities: no key (Meta+A is dictation's)"
+fi
+
+dictation=$(kreadconfig6 --file "${file}" --group services --group avola-dictation.desktop --key _launch)
+if [[ -z ${dictation} ]]; then
+    kwriteconfig6 --file "${file}" --group services --group avola-dictation.desktop --key _launch "Meta+A"
+    echo "Dictation: Meta+A"
+fi
+exit 0

@@ -1,0 +1,12 @@
+# Avola OS: frees Meta+A for dictation before KWin (and with it KDE's shortcut service) starts –
+# Plasma's own default gives Meta+A to "Walk through activities". See /usr/libexec/avola-dictation-shortcut.
+[Unit]
+Description=Avola OS: Meta+A for dictation
+Before=plasma-kwin_wayland.service plasma-kwin_x11.service plasma-kglobalaccel.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/avola-dictation-shortcut
+
+[Install]
+WantedBy=plasma-workspace.target
