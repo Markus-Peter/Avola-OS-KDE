@@ -670,3 +670,13 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
 - **`cmd | grep -q` fails under pipefail** when the output is longer than grep needs: grep exits at the first
   match, the writer gets SIGPIPE (exit 141) and the step dies although the check passed (daily build
   2026-12-22, `voxtype config | grep -q`). Put the output in a variable first and grep that.
+
+## Hidden menu entries still claim windows (2026-12-22)
+
+- A `NoDisplay=true` entry is hidden from the menu but still takes part in KDE's window → app matching through
+  `StartupWMClass`. The Avola rename left `~/.local/share/applications/gladsheim-claude-desktop.desktop`
+  (hidden stand-in for old dock pins) with `StartupWMClass=com.anthropic.Claude`, so KDE gave the running
+  window to it instead of the pinned `avola-claude-desktop.desktop`: a second dock icon with the old icon.
+- A stand-in must carry neither `StartupWMClass` nor `MimeType` (else it also competes for links).
+  `avola-app`'s `migrate_entries()` strips both, also from stand-ins made earlier – it runs on every call,
+  the daily update included.

@@ -525,16 +525,23 @@ remove_app() {
 migrate_entries() { # Avola rename (2026-12-19): the user's menu entries of installed apps were
     # gladsheim-<app>.desktop. Write them under the new name; the old file stays, hidden, so a dock
     # pin to it still starts the app. The image has the same hidden stand-ins for its entries.
+    # The hidden stand-in must not claim the app's windows (Markus 2026-12-22: Claude Desktop showed
+    # twice in the dock – KDE matched the window to gladsheim-claude-desktop.desktop through its
+    # StartupWMClass, not to the pinned avola-claude-desktop.desktop): no StartupWMClass, no MimeType.
     local app old new
     for app in "${ALL[@]}"; do
         old=${DESK}/gladsheim-${app}.desktop new=${DESK}/avola-${app}.desktop
         [[ -f ${old} ]] || continue
-        grep -qx 'NoDisplay=true' "${old}" && continue
+        if grep -qx 'NoDisplay=true' "${old}"; then
+            grep -qE '^(StartupWMClass|MimeType)=' "${old}" && sed -i -E '/^(StartupWMClass|MimeType)=/d' "${old}"
+            continue
+        fi
         if [[ ! -f ${new} ]]; then
             sed -e 's/gladsheim-app/avola-app/g' "${old}" > "${new}"
         fi
         sed -i -e 's/gladsheim-app/avola-app/g' "${old}"
         grep -q '^NoDisplay=' "${old}" || sed -i '/^\[Desktop Entry\]/a NoDisplay=true' "${old}"
+        sed -i -E '/^(StartupWMClass|MimeType)=/d' "${old}"
         if [[ ${app} == claude-desktop ]] && command -v xdg-mime >/dev/null; then
             xdg-mime default avola-claude-desktop.desktop x-scheme-handler/claude || true
         fi
