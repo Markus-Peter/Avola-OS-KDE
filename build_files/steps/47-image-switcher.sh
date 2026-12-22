@@ -22,6 +22,7 @@ mkdir -p "$(dirname "${CONF}")"
     echo "registry = \"ghcr.io/${IMAGE_VENDOR,,}\""
     echo 'base     = "fedora"'
     echo 'channels = ["dev", "testing", "stable"]'
+    echo 'reboot_command = ["avola-power", "reboot"]'   # SLIDE's Restart now: like the Avola menu
     echo
     echo '[images]'
     for note in /ctx/spins/*.md; do
@@ -37,7 +38,7 @@ mkdir -p "$(dirname "${CONF}")"
     echo 'roundness_default = 100'
 } > "${CONF}"
 cat "${CONF}"
-python3 -I -c 'import tomllib,sys; c=tomllib.load(open(sys.argv[1],"rb")); assert c["images"] and c["registry"]; l=c["look"]; assert l["roundness_key"]=="radius" and l["roundness_default"]==100 and l["roundness_file"].endswith("/avola/bar-buttons")' "${CONF}"
+python3 -I -c 'import tomllib,sys; c=tomllib.load(open(sys.argv[1],"rb")); assert c["images"] and c["registry"]; assert c["reboot_command"] == ["avola-power", "reboot"]; l=c["look"]; assert l["roundness_key"]=="radius" and l["roundness_default"]==100 and l["roundness_file"].endswith("/avola/bar-buttons")' "${CONF}"
 
 # the polkit actions must parse, and none may allow without asking
 python3 -I - <<'PY'
