@@ -28,7 +28,8 @@ install -Dm644 /tmp/voxtype-LICENSE /usr/share/licenses/voxtype/LICENSE
 for f in "${dir}"/*; do
     if ldd "${f}" | grep 'not found'; then echo "::error::${f} misses a library"; exit 1; fi
 done
-ldd "${dir}/voxtype-gguf-worker-vulkan" | grep -q libvulkan
+libs=$(ldd "${dir}/voxtype-gguf-worker-vulkan")
+grep -q libvulkan <<<"${libs}"
 rpm -q vulkan-loader alsa-lib pipewire-alsa
 
 # Our /usr/bin/voxtype (system_files) picks the worker; it must be the version pinned
@@ -39,7 +40,9 @@ grep -q 'voxtype-gguf-worker-vulkan' /usr/bin/voxtype
 cfg_home=$(mktemp -d)
 [[ $(HOME=${cfg_home} voxtype config get engine) == parakeet ]]
 [[ $(HOME=${cfg_home} voxtype config get parakeet.model) == parakeet-tdt-0.6b-v3-Q8_0.gguf ]]
-HOME=${cfg_home} voxtype config | grep -q 'driver_order = \[Dotool, Clipboard\]'
+# (output into a variable first: `grep -q` stops reading early, the writer gets SIGPIPE = exit 141 under pipefail)
+resolved=$(HOME=${cfg_home} voxtype config)
+grep -q 'driver_order = \[Dotool, Clipboard\]' <<<"${resolved}"
 # no model in the image: the service's condition says "not ready" (the unit is skipped, not failed)
 if HOME=${cfg_home} voxtype config validate-selection; then echo "::error::a speech model is in the image"; exit 1; fi
 rm -rf "${cfg_home}"

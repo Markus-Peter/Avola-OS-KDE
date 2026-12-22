@@ -667,3 +667,6 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
   D, F, I, M, R, T, Return, comma and dot; KDE has Meta+V (clipboard), E, W, G, L. 72-dictation.sh fails if
   another menu entry or KWin script claims Meta+A. Check new shortcuts against `res/shortcuts.qml` of Kröhnkite.
 - Probe (fedora:45 container, 4 cores, no GPU): Parakeet v3 Q8 transcribed 6.5 s of speech in about 1 s.
+- **`cmd | grep -q` fails under pipefail** when the output is longer than grep needs: grep exits at the first
+  match, the writer gets SIGPIPE (exit 141) and the step dies although the check passed (daily build
+  2026-12-22, `voxtype config | grep -q`). Put the output in a variable first and grep that.
