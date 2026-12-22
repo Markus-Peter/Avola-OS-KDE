@@ -1,0 +1,5 @@
+# Avola OS: the user logged in at the screen may write to /dev/uinput (dotool types the dictated text
+# through it), like Steam's rule – granted per session (uaccess), no `input` group (that one could
+# also READ every keystroke). Any program of that user can type into windows: a deliberate choice for
+# dictation (claude/avola-voxtype-dictation-handover.md).
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

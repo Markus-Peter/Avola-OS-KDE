@@ -1,0 +1,22 @@
+#!/usr/bin/bash
+# Avola OS: runs the Voxtype daemon for voxtype.service (user). dotool has to know the keyboard layout:
+# without it Voxtype picks one from the spoken language (English → us), and on a German keyboard y/z
+# and the special characters come out wrong. So the layout comes from KDE's keyboard setting (the
+# first layout), else from the system's (localectl). Read at start: after changing the layout in
+# System Settings, `systemctl --user restart voxtype` (or log in again).
+layout="" variant=""
+if command -v kreadconfig6 >/dev/null; then
+    layout=$(kreadconfig6 --file kxkbrc --group Layout --key LayoutList 2>/dev/null)
+    variant=$(kreadconfig6 --file kxkbrc --group Layout --key VariantList 2>/dev/null)
+fi
+if [[ -z ${layout} ]] && command -v localectl >/dev/null; then
+    layout=$(localectl status 2>/dev/null | sed -n 's/^ *X11 Layout: *//p')
+    variant=$(localectl status 2>/dev/null | sed -n 's/^ *X11 Variant: *//p')
+fi
+layout=${layout%%,*} variant=${variant%%,*}
+if [[ -n ${layout} && -z ${VOXTYPE_DOTOOL_XKB_LAYOUT:-} ]]; then
+    export VOXTYPE_DOTOOL_XKB_LAYOUT=${layout}
+    [[ -n ${variant} ]] && export VOXTYPE_DOTOOL_XKB_VARIANT=${variant}
+fi
+echo "avola-voxtype-daemon: keyboard layout '${VOXTYPE_DOTOOL_XKB_LAYOUT:-(language default)}' variant '${VOXTYPE_DOTOOL_XKB_VARIANT:-}'"
+exec /usr/bin/voxtype -q daemon

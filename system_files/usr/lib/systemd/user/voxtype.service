@@ -1,0 +1,17 @@
+# Avola OS: Voxtype dictation daemon (Meta+A). Skipped – not failed, no restart loop – while no
+# speech model is downloaded: the first Meta+A (avola-dictate) downloads it and starts this service.
+[Unit]
+Description=Voxtype dictation (Meta+A)
+Documentation=https://github.com/peteonrails/voxtype
+PartOf=graphical-session.target
+After=graphical-session.target pipewire.service pipewire-pulse.service
+
+[Service]
+Type=simple
+ExecCondition=/usr/bin/voxtype config validate-selection
+ExecStart=/usr/libexec/avola-voxtype-daemon
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

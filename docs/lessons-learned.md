@@ -644,3 +644,26 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
   (build 21 Dec stopped on a check that looked only in the folder).
 - `ls a b | grep .` under `set -o pipefail` fails when one of the paths is missing (ls exits 2) even though grep found
   the other – the Quick launch check failed that way on 21 Dec. Test files with `[[ -f ]]` / `[[ -d ]]`.
+
+## Offline dictation – Voxtype (2026-12-22)
+
+- **Voxtype's rpm is 473 MB** (every CPU/GPU variant, CUDA included). The image takes the official release
+  binaries instead, pinned by SHA-256 (`versions.env`): the AVX2 program (30 MB) plus the two Parakeet GGUF
+  workers (CPU 4 MB, Vulkan 32 MB). The program picks its worker from `VOXTYPE_GGUF_WORKER`, so one program
+  serves both; `/usr/bin/voxtype` sets it from the render node's driver (amdgpu/i915/xe/nvidia/nouveau →
+  Vulkan). The Vulkan worker refuses llvmpipe, so a VM without 3D gets the CPU one.
+- **dotool is in Fedora 45** (1.6) – the handover and web searches said "COPR only". A probe workflow
+  (`.github/workflows/probe-dictation.yml`) asked `dnf info` first; check the repos before planning a build stage.
+- **Keyboard layout:** without `dotool_xkb_layout`, Voxtype picks the layout from the detected language
+  (en → us), so English typed on a German keyboard swaps y/z. `avola-voxtype-daemon` reads KDE's first layout
+  (`kxkbrc`) and passes it as `VOXTYPE_DOTOOL_XKB_LAYOUT`.
+- **No portal for typing on KDE:** wtype fails (no virtual-keyboard protocol in KWin), eitype goes through the
+  remote-desktop permission (the dialog that made Handy lose recordings). dotool writes to `/dev/uinput`;
+  access by `TAG+="uaccess"` (like Steam), dotool's own `input` group rule removed.
+- **No model, no crash loop:** the daemon errors without its model, so `voxtype.service` has
+  `ExecCondition=voxtype config validate-selection` (exit 1 = unit skipped, not failed). `avola-dictate`
+  (Meta+A) downloads the model on first use (Voxtype checks the publisher's SHA-256; host models.voxtype.io).
+- **Key: Meta+A** (Markus 2026-12-22). Meta+H was the first idea, but Kröhnkite (in the image) uses Meta+H/J/K/L,
+  D, F, I, M, R, T, Return, comma and dot; KDE has Meta+V (clipboard), E, W, G, L. 72-dictation.sh fails if
+  another menu entry or KWin script claims Meta+A. Check new shortcuts against `res/shortcuts.qml` of Kröhnkite.
+- Probe (fedora:45 container, 4 cores, no GPU): Parakeet v3 Q8 transcribed 6.5 s of speech in about 1 s.

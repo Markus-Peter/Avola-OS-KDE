@@ -1,0 +1,26 @@
+#!/usr/bin/bash
+# Avola OS: Voxtype (offline dictation) – the official AVX2 program in /usr/lib/voxtype. Parakeet runs
+# in a separate worker: the Vulkan one on a real graphics chip, the CPU one otherwise (a VM without 3D
+# only has llvmpipe, which the Vulkan worker refuses). Override: AVOLA_VOXTYPE_GPU=on|off, or set
+# VOXTYPE_GGUF_WORKER yourself.
+if [[ -z ${VOXTYPE_GGUF_WORKER:-} ]]; then
+    gpu=0
+    case ${AVOLA_VOXTYPE_GPU:-auto} in
+        on) gpu=1 ;;
+        off) gpu=0 ;;
+        *)
+            for d in /sys/class/drm/renderD*/device/driver; do
+                [[ -e $d ]] || continue
+                case $(basename "$(readlink -f "$d")") in
+                    amdgpu | i915 | xe | nvidia | nouveau) gpu=1 ;;
+                esac
+            done
+            ;;
+    esac
+    if ((gpu)); then
+        export VOXTYPE_GGUF_WORKER=/usr/lib/voxtype/voxtype-gguf-worker-vulkan
+    else
+        export VOXTYPE_GGUF_WORKER=/usr/lib/voxtype/voxtype-gguf-worker
+    fi
+fi
+exec /usr/lib/voxtype/voxtype-avx2 "$@"

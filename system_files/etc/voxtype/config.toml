@@ -1,0 +1,25 @@
+# Avola OS: Voxtype's settings for every user. Your own ~/.config/voxtype/config.toml replaces this
+# file completely (`voxtype configure` makes one). Dictation key: Meta+A (System Settings → Shortcuts
+# → Dictation). The speech model is downloaded at the first Meta+A.
+engine = "parakeet"
+
+[hotkey]
+# KDE's shortcut runs `voxtype record toggle` – no built-in key listener, so no `input` group.
+enabled = false
+
+[parakeet]
+# Parakeet TDT 0.6B v3, compact (Q8, 740 MB): English and 24 more European languages, German included.
+model = "parakeet-tdt-0.6b-v3-Q8_0.gguf"
+# transcribe.cpp picks: the graphics chip through the Vulkan worker, else the CPU (/usr/bin/voxtype).
+gguf_backend = "auto"
+
+[output]
+mode = "type"
+# KWin has no virtual-keyboard protocol (wtype), and eitype would ask for "remote control" permission;
+# dotool types through /dev/uinput with the keyboard layout from KDE. If typing fails: clipboard.
+driver_order = ["dotool", "clipboard"]
+fallback_to_clipboard = true
+
+[osd]
+# The on-screen waveform isn't in the image; the tray icon shows when it's listening.
+enabled = false

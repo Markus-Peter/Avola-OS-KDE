@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Dictation
+GenericName=Speech to text
+Comment=Speak instead of typing: Meta+A starts, Meta+A again types the text where the cursor is
+Exec=avola-dictate
+Icon=audio-input-microphone
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=voice;speech;dictate;transcribe;voxtype;
+X-KDE-Shortcuts=Meta+A

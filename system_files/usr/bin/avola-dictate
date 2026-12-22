@@ -1,0 +1,44 @@
+#!/usr/bin/bash
+# Avola OS: dictation on Meta+A (KDE shortcut from avola-dictation.desktop). Press once to start,
+# speak, press again: the text is typed where the cursor is. The first press downloads the speech
+# model (never in the image), then starts the Voxtype service.
+set -uo pipefail
+
+notify() {   # title, text
+    notify-send -a "Dictation" -i audio-input-microphone "$1" "$2" 2>/dev/null ||
+        kdialog --title "$1" --passivepopup "$2" 8 2>/dev/null || echo "$1: $2" >&2
+}
+
+if ! voxtype config validate-selection >/dev/null 2>&1; then
+    exec 9>"${XDG_RUNTIME_DIR:-/tmp}/avola-dictate.lock"
+    if ! flock -n 9; then
+        notify "Dictation" "The speech model is still downloading – please wait a moment."
+        exit 0
+    fi
+    engine=$(voxtype config get engine 2>/dev/null) || engine=parakeet
+    model=$(voxtype config get "${engine}.model" 2>/dev/null) || model=""
+    if [[ -z ${model} ]]; then
+        notify "Dictation" "No speech model is set. Choose one with: voxtype setup model"
+        exit 1
+    fi
+    size=""
+    [[ ${model} == parakeet-tdt-0.6b-v3-Q8_0.gguf ]] && size=" (about 740 MB)"
+    notify "Dictation" "Downloading the speech model ${model}${size} once. Dictation is ready when it's done."
+    if voxtype setup --download --model "${model}" --quiet --no-post-install && voxtype config validate-selection >/dev/null 2>&1; then
+        systemctl --user restart voxtype.service
+        notify "Dictation is ready" "Press Meta+A, speak, and press Meta+A again – the text appears where the cursor is."
+    else
+        notify "Dictation" "The speech model could not be downloaded. Check the internet connection and press Meta+A again."
+        exit 1
+    fi
+    exit 0
+fi
+
+if [[ $(voxtype status 2>/dev/null) == stopped ]]; then
+    systemctl --user start voxtype.service
+    for _ in $(seq 1 40); do
+        [[ $(voxtype status 2>/dev/null) == stopped ]] || break
+        sleep 0.25
+    done
+fi
+exec voxtype record toggle
