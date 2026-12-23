@@ -1,0 +1,59 @@
+name: Probe firewall (firewalld, Plasma Firewall, OpenSnitch)
+
+# Research only (Markus 2026-12-23): what the published image has for a firewall, whether KDE's
+# Firewall page (plasma-firewall) is in it or in Fedora 45, and what OpenSnitch's official rpms would
+# pull into the image. Changes no image. Start by hand: Actions → Probe firewall.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag to look into
+        default: "45.20261223.1"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; df -h /
+
+      - name: OpenSnitch release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/os && cd /tmp/os
+          tag=$(gh api repos/evilsocket/opensnitch/releases/latest --jq .tag_name)
+          echo "OpenSnitch latest release: $tag"
+          gh api repos/evilsocket/opensnitch/releases/latest --jq '.published_at, (.assets[]|.name+"  "+(.size|tostring)+"  "+(.digest//""))'
+          v=${tag#v}
+          for f in "opensnitch-${v}-1.x86_64.rpm" "opensnitch-ui-${v}-1.noarch.rpm"; do
+            curl -fsSL -o "$f" "https://github.com/evilsocket/opensnitch/releases/download/${tag}/$f"; sha256sum "$f"
+          done
+
+      - name: Look inside the image
+        run: |
+          set -uo pipefail
+          img=ghcr.io/markus-peter/avola-os-kde-tuxedo-mini:${{ inputs.tag }}
+          podman pull -q "$img" >/dev/null
+          podman run --rm -v /tmp/os:/os:z "$img" bash -c '
+            echo "== packages"; rpm -q firewalld firewall-config plasma-firewall plasma-firewall-firewalld nftables iptables-nft fedora-release-common fedora-release-kinoite fedora-release-identity-kinoite 2>&1
+            echo "== firewalld default zone"; grep -E "^(DefaultZone|FirewallBackend)" /etc/firewalld/firewalld.conf /usr/lib/firewalld/firewalld.conf 2>/dev/null
+            echo "== zone files"; ls /usr/lib/firewalld/zones/ /etc/firewalld/zones/ 2>/dev/null
+            echo "== public zone"; sed -n "/<zone/,/<\/zone>/p" /usr/lib/firewalld/zones/public.xml | grep -E "service|port" 
+            echo "== firewalld enabled?"; ls -l /etc/systemd/system/multi-user.target.wants/ | grep -i firewall; systemctl is-enabled firewalld 2>&1
+            echo "== KDE Firewall page"; ls /usr/lib64/qt6/plugins/plasma/kcms/systemsettings/ 2>/dev/null | grep -i firewall || echo "no kcm_firewall"
+            echo "== kernel BTF / BPF"; for c in /usr/lib/modules/*/config; do grep -E "^CONFIG_(DEBUG_INFO_BTF|BPF_SYSCALL|BPF_EVENTS|KPROBES|FTRACE_SYSCALLS|NETFILTER_NETLINK_QUEUE|NFT_QUEUE)=" "$c"; done
+            echo "== Fedora 45 repos"; dnf -q repoquery --latest-limit 1 plasma-firewall plasma-firewall-firewalld opensnitch opensnitch-ui 2>&1 | head
+            echo "== opensnitch rpm: requires / scripts / files"
+            for r in /os/*.rpm; do echo "--- $r"; rpm -qp --requires "$r" 2>&1 | grep -v "^rpmlib"; rpm -qp --scripts "$r" 2>&1 | head -40; rpm -qpl "$r" 2>&1 | head -60; rpm -Kv "$r" 2>&1 | head -6; done
+            echo "== what dnf would add for OpenSnitch (daemon + UI)"
+            dnf -y install --assumeno /os/*.rpm 2>&1 | tail -60
+            echo "== what dnf would add for KDE Firewall page"
+            dnf -y install --assumeno plasma-firewall-firewalld 2>&1 | tail -25
+          '
