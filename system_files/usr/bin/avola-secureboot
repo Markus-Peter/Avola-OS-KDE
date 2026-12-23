@@ -5,27 +5,31 @@
 #                               confirm it in the blue "MOK management" screen (admin password first)
 # The TUXEDO drivers are built by Avola and signed with Avola's own key; Secure Boot only loads them
 # once that key is enrolled. Fedora's own parts (shim, GRUB, kernel) are signed by Fedora already.
+# (mokutil's output goes into a variable first: `mokutil --test-key` exits non-zero when the key IS
+# enrolled, so a pipe under pipefail read "no" although it was there – VM 2026-12-23)
 set -uo pipefail
 CERT=/usr/share/avola/keys/avola-mok.der
 MODS=(tuxedo_keyboard tuxedo_io)
 
 own_modules() { modinfo -F signer "${MODS[0]}" >/dev/null 2>&1; }
+is_enrolled() { local out; out=$(mokutil --test-key "${CERT}" 2>/dev/null); [[ ${out} == *"already enrolled"* ]]; }
+is_pending() { local out; out=$(mokutil --list-new 2>/dev/null); [[ ${out} == *"Avola OS"* ]]; }
 
 status() {
     local sb enrolled pending
-    sb=$(mokutil --sb-state 2>/dev/null | head -1)
+    sb=$(mokutil --sb-state 2>/dev/null); sb=${sb%%$'\n'*}
     echo "Secure Boot: ${sb:-unknown (not a UEFI system?)}"
     if ! own_modules; then
         echo "This image has no drivers of its own – Avola's key is not needed."
         return 0
     fi
-    if mokutil --test-key "${CERT}" 2>/dev/null | grep -q 'already enrolled'; then enrolled=yes; else enrolled=no; fi
-    if mokutil --list-new 2>/dev/null | grep -q 'Avola OS'; then pending=yes; else pending=no; fi
+    if is_enrolled; then enrolled=yes; else enrolled=no; fi
+    if is_pending; then pending=yes; else pending=no; fi
     echo "Avola's key enrolled: ${enrolled}"
     [[ ${pending} == yes ]] && echo "Waiting for the next boot: confirm it in the blue MOK management screen."
     local m loaded
     for m in "${MODS[@]}"; do
-        if lsmod | grep -q "^${m} "; then loaded=loaded; else loaded="not loaded"; fi
+        if [[ -d /sys/module/${m} ]]; then loaded=loaded; else loaded="not loaded"; fi
         echo "  ${m}: signed by '$(modinfo -F signer "${m}" 2>/dev/null)', ${loaded}"
     done
     if [[ ${sb} == *enabled* && ${enrolled} == no ]]; then
@@ -35,7 +39,7 @@ status() {
 
 enroll() {
     if ! own_modules; then echo "This image has no drivers of its own – nothing to enroll."; return 0; fi
-    if mokutil --test-key "${CERT}" 2>/dev/null | grep -q 'already enrolled'; then
+    if is_enrolled; then
         echo "Avola's key is already enrolled."; return 0
     fi
     cat <<'EOF'
