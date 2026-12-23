@@ -30,6 +30,9 @@ bash /tmp/kde-shell/install.sh /
 cp -a /shelli18n/usr/share/locale/. /usr/share/locale/
 for lang in de it fr es pt_BR hi zh_CN ru en_US; do
     test -s "/usr/share/locale/${lang}/LC_MESSAGES/avola-shell.mo"
+    # en_US only carries the few texts that differ from the English source (the shelli18n stage already
+    # checked that every .po was compiled); the other languages translate all five widgets
+    [[ ${lang} == en_US ]] && continue
     n=$(find "/usr/share/locale/${lang}/LC_MESSAGES" -name 'plasma_applet_org.avola.*.mo' | wc -l)
     ((n >= 5)) || { echo "::error::${lang}: only ${n} Avola widget catalogues"; exit 1; }
 done
