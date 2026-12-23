@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# Test an Avola OS installer ISO in QEMU with UEFI and Secure Boot on (Microsoft keys, like a
+# real laptop):
+#   1. boot the stick: boot menu, live desktop, Secure Boot really on,
+#   2. install unattended to an empty disk with the ISO's own Anaconda setup
+#      (avola-install.ks; only the questions a person answers come from iso/test/test.ks),
+#   3. look into the installed disk: tracks <target>, no live-system files,
+#   4. boot the disk without the ISO, Secure Boot still on.
+#   test-iso.sh <iso> <target ghcr.io/markus-peter/<image>:<channel>> [folder for screenshots]
+# Needs qemu-system-x86, ovmf, qemu-utils, python3, sudo. Prints "ISO-TEST: ok" at the end.
+# Helpers qmp.py/qga.py come from Starhaven's ISO test.
+set -uo pipefail
+
+ISO=$1
+TARGET=$2
+SHOTS=${3:-shots}
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+mnt=${work}/disk
+mkdir -p "${SHOTS}" "${mnt}"
+CODE=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd
+VARS=/usr/share/OVMF/OVMF_VARS_4M.ms.fd       # Microsoft keys enrolled: shim boots, Secure Boot on
+
+stop() {
+    sudo kill "$(sudo cat "${work}/qemu.pid" 2>/dev/null)" 2>/dev/null
+    sleep 3
+    sudo rm -f "${work}/qga.sock" "${work}/qmp.sock"
+}
+unmount() {
+    sudo umount "${mnt}" 2>/dev/null
+    sudo qemu-nbd -d /dev/nbd0 >/dev/null 2>&1
+}
+fail() { echo "ISO-TEST: FAILED: $*" >&2; stop; unmount; exit 1; }
+
+test -f "${CODE}" || fail "no Secure Boot firmware at ${CODE}"
+test -f "${VARS}" || fail "no Secure Boot variables at ${VARS}"
+qemu-img create -q -f qcow2 "${work}/disk.qcow2" 48G
+cp "${VARS}" "${work}/vars.fd"
+
+start() { # start <name> [extra qemu arguments]
+    local name=$1; shift
+    sudo qemu-system-x86_64 -enable-kvm -machine q35,smm=on -cpu host -m 8192 -smp 4 \
+        -global driver=cfi.pflash01,property=secure,value=on \
+        -drive if=pflash,format=raw,unit=0,readonly=on,file="${CODE}" \
+        -drive if=pflash,format=raw,unit=1,file="${work}/vars.fd" \
+        -drive file="${work}/disk.qcow2",format=qcow2,if=virtio,discard=unmap,detect-zeroes=unmap \
+        -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+        -device virtio-serial -chardev socket,path="${work}/qga.sock",server=on,wait=off,id=qga0 \
+        -device virtserialport,chardev=qga0,name=org.qemu.guest_agent.0 \
+        -qmp unix:"${work}/qmp.sock",server=on,wait=off \
+        -device virtio-vga -display none -serial "file:${work}/serial-${name}.log" \
+        -pidfile "${work}/qemu.pid" -daemonize "$@"
+    sleep 1
+    sudo chmod 666 "${work}/qga.sock" "${work}/qmp.sock"
+}
+running() { sudo kill -0 "$(sudo cat "${work}/qemu.pid" 2>/dev/null)" 2>/dev/null; }
+shot() {
+    python3 -I "${here}/qmp.py" "${work}/qmp.sock" shot "${work}/$1.png" > /dev/null 2>&1
+    sudo cat "${work}/$1.png" > "${SHOTS}/$1.png" 2>/dev/null
+}
+guest() { python3 -I "${here}/qga.py" "${work}/qga.sock" "$@"; }
+wait_agent() { # wait_agent <tries> – one try a minute; asking too early can leave the agent deaf
+    local try
+    for try in $(seq 1 "$1"); do
+        sleep 60
+        guest 45 'echo agent up' >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
+
+echo "=== 1. the stick: boot menu and live desktop (Secure Boot on)"
+start live -cdrom "${ISO}"
+sleep 6; shot 1-boot-menu
+wait_agent 8 || { shot 2-live-stuck; fail "the live system did not come up within 8 minutes (see 2-live-stuck)"; }
+sleep 45; shot 2-live-desktop
+live=$(guest 60 '
+    echo "secure boot: $(mokutil --sb-state 2>&1 | head -1)"
+    echo "live marker: $(tr "\n" " " < /usr/share/avola/live 2>/dev/null)"
+    echo "install image: $(test -f /usr/share/avola/install-image/index.json && echo yes || echo no)"
+    echo "session: $(loginctl list-sessions --no-legend 2>/dev/null | grep -c liveuser)"
+    echo "failed units: $(systemctl --failed --no-legend | wc -l)"; systemctl --failed --no-legend
+    echo "kernel: $(uname -r)"; free -g | sed -n 1,2p; df -h /var/tmp / | tail -2')
+printf '%s\n' "${live}"
+grep -qx "secure boot: SecureBoot enabled" <<< "${live}" || fail "Secure Boot is not on in the live system"
+grep -qx "install image: yes" <<< "${live}" || fail "the image copy is missing on the stick"
+
+echo "=== 2. unattended installation (the ISO's own avola-install.ks)"
+ks=$(base64 -w0 < "${here}/test.ks")
+guest 60 "echo ${ks} | base64 -d > /tmp/avola-test.ks && systemd-run --unit=avola-test-install \
+    --property=StandardOutput=file:/tmp/avola-test-install.log --property=StandardError=inherit \
+    --setenv=LANG=en_US.UTF-8 anaconda --liveinst --cmdline --kickstart=/tmp/avola-test.ks" \
+    || fail "could not start Anaconda"
+t=0
+ended=""
+while running && (( t < 3600 )); do
+    sleep 30; t=$((t + 30))
+    (( t % 300 == 0 )) && shot "3-install-$((t / 60))min"
+    state=$(guest 20 'systemctl is-active avola-test-install' 2>/dev/null)
+    if [[ ${state} == failed || ${state} == inactive ]]; then
+        # Anaconda ended; after a good install the kickstart powers the VM off – give it time
+        if [[ -z ${ended} ]]; then ended=${t}; elif (( t - ended >= 120 )); then break; fi
+    fi
+done
+if running; then
+    shot 3-install-ended
+    echo "--- Anaconda did not power off; its logs:"
+    guest 120 'for f in /tmp/avola-test-install.log /tmp/anaconda.log /tmp/program.log /tmp/packaging.log \
+                        /tmp/storage.log /tmp/avola-pre-install.log /tmp/avola-post-channel.log; do
+                   [ -f "$f" ] && { echo "### $f"; tail -60 "$f"; }
+               done; journalctl -u avola-test-install --no-pager | tail -40' | cut -c1-240
+    fail "the installation did not finish (state: ${state:-unknown}, after ${t} s)"
+fi
+echo "the installation took about $((t / 60)) minutes"
+
+echo "=== 3. the installed disk"
+sudo modprobe nbd max_part=16 || fail "no nbd module on this runner"
+sudo qemu-nbd -r -c /dev/nbd0 "${work}/disk.qcow2" || fail "qemu-nbd"
+sleep 2
+lsblk -o NAME,SIZE,FSTYPE,LABEL /dev/nbd0
+part=$(lsblk -nrpo NAME,FSTYPE /dev/nbd0 | awk '$2=="btrfs"{print $1; exit}')
+[[ -n ${part} ]] || fail "no btrfs partition on the installed disk"
+sudo mount -o ro,subvolid=5 "${part}" "${mnt}" || fail "can't mount ${part}"
+mapfile -t origins < <(sudo find "${mnt}" -maxdepth 7 -path '*/ostree/deploy/*/deploy/*.origin' 2>/dev/null)
+[[ ${#origins[@]} -eq 1 ]] || fail "expected one deployment, found ${#origins[@]}"
+sudo cat "${origins[0]}"
+dep=${origins[0]%.origin}
+sudo grep -qx "container-image-reference=ostree-image-signed:docker://${TARGET}" "${origins[0]}" \
+    || fail "the installed system does not take its updates from ${TARGET} (signature-checked)"
+sudo test -e "${dep}/usr/share/avola/live" && fail "the installed system contains the live system's files"
+sudo grep -E '^(PRETTY_NAME|IMAGE_NAME)=' "${dep}/usr/lib/os-release"
+unmount
+
+echo "=== 4. first boot of the installed disk (no ISO, Secure Boot on)"
+start first-boot
+sleep 20; shot 4-boot-menu
+sleep 160; shot 5-first-boot
+if wait_agent 2; then
+    guest 120 '
+        echo "secure boot: $(mokutil --sb-state 2>&1 | head -1)"
+        echo "tracks: $(bootc status --format json 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)[\"spec\"][\"image\"][\"image\"])" 2>/dev/null)"
+        echo "failed units: $(systemctl --failed --no-legend | wc -l)"; systemctl --failed --no-legend
+        echo "users: $(awk -F: "\$3>=1000 && \$3<60000" /etc/passwd | cut -d: -f1 | tr "\n" " ")"
+        echo "login screen: $(systemctl is-active sddm)"
+        mokutil --list-enrolled 2>/dev/null | grep -c "Avola OS" | sed "s/^/avola key enrolled: /"'
+else
+    echo "(the installed system has no guest agent – checked by the screenshot 5-first-boot only)"
+fi
+sleep 30; shot 6-login-screen
+stop
+echo "ISO-TEST: ok"

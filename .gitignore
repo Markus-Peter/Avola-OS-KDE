@@ -2,3 +2,6 @@
 .obsidian/
 .trash/
 __pycache__/
+
+# ISO build: the image copy made by iso.yml (never committed)
+iso/build/

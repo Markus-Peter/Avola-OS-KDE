@@ -1,0 +1,13 @@
+# Live system only: a larger /var/tmp in RAM. ostree needs room there while it installs, and the
+# live root's own writable layer sits on the small /run tmpfs (Avola ISO, iso/build-live.sh).
+[Unit]
+Description=Larger tmpfs for /var/tmp on the live system
+
+[Mount]
+What=tmpfs
+Where=/var/tmp
+Type=tmpfs
+Options=size=50%%,nr_inodes=1m
+
+[Install]
+WantedBy=local-fs.target

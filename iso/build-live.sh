@@ -1,0 +1,148 @@
+#!/usr/bin/bash
+# Turns an Avola OS KDE image into the live system of the installer ISO (Titanoboa's
+# "container-native ISO contract": live initramfs, EFI files in /boot/efi/EFI,
+# /usr/lib/bootc-image-builder/iso.yaml) and sets up Anaconda to install the image copy on
+# the ISO. Runs inside iso/Containerfile.live only. Lessons: docs/lessons-learned.md §7.
+set -euxo pipefail
+
+: "${IMAGE_NAME:?}" "${CHANNEL:?}"
+case ${CHANNEL} in dev|testing|stable) ;; *) echo "unknown channel ${CHANNEL}"; exit 1 ;; esac
+TARGET="ghcr.io/markus-peter/${IMAGE_NAME}:${CHANNEL}"
+LABEL="Avola-OS-KDE"     # ISO volume label – must match root=live:CDLABEL= below
+LIVE=/tmp/live
+
+# Never touch the kernel: Fedora's signed kernel boots with Secure Boot (same rule as the image build)
+NOKERNEL=(--exclude=kernel --exclude=kernel-core --exclude='kernel-modules*')
+
+mkdir -p /var/tmp /var/opt "$(realpath /root)"
+
+# --- Packages --------------------------------------------------------------------------------
+# libblockdev plugins by name: blivet only recommends them, and without them Anaconda shows no disks
+dnf5 -y install "${NOKERNEL[@]}" \
+    dracut-live livesys-scripts anaconda-live grub2-efi-x64-cdboot qemu-guest-agent mokutil \
+    libblockdev-btrfs libblockdev-crypto libblockdev-dm libblockdev-fs libblockdev-loop \
+    libblockdev-lvm libblockdev-mdraid libblockdev-nvme libblockdev-part libblockdev-swap
+
+# --- /mnt as a real folder ------------------------------------------------------------------
+# In the image /mnt is a link to var/mnt; Anaconda's systemd-tmpfiles run against
+# /mnt/sysroot then stops with exit code 73 near the end of the install (Valhalla ROG ISO,
+# 2026-12-07; bluefin#5276). Only the live system changes, never the installed one.
+if [[ -L /mnt ]]; then rm /mnt; fi
+mkdir -p /mnt
+[[ -d /mnt && ! -L /mnt ]]
+
+# --- Live session ------------------------------------------------------------------------------
+# livesys-scripts makes the user "liveuser" and logs it into Plasma through SDDM
+sed -i 's/^#\?livesys_session=.*/livesys_session="kde"/' /etc/sysconfig/livesys
+grep -qx 'livesys_session="kde"' /etc/sysconfig/livesys
+systemctl enable livesys.service livesys-late.service
+systemctl enable qemu-guest-agent.service 2>/dev/null || true   # VM install test (iso/test)
+
+# Nothing in the live session updates or sets up the machine – it is thrown away at shutdown
+for u in rpm-ostreed-automatic.timer bootc-fetch-apply-updates.timer avola-flathub.timer \
+         avola-gpu-memory.service avola-migrate.service avola-grub-sync.service \
+         rpm-ostree-countme.timer fwupd-refresh.timer; do
+    systemctl disable "${u}" 2>/dev/null || true
+done
+for u in avola-user-setup.service avola-app-update.timer; do
+    systemctl --global disable "${u}" 2>/dev/null || true
+done
+rm -f /etc/xdg/autostart/ptla-first-login.desktop     # PTLA's welcome belongs to the installed system
+
+# ostree needs a lot of room in /var/tmp while it installs; in the live system /var/tmp would
+# be on the small /run tmpfs (titanoboa example, Bazzite)
+rm -rf /var/tmp
+mkdir -p /var/tmp
+install -Dm644 "${LIVE}/var-tmp.mount" /etc/systemd/system/var-tmp.mount
+systemctl enable var-tmp.mount
+
+# Marker: this is the live system (the installed system never has it – checked by iso/test)
+printf 'image=%s\nchannel=%s\n' "${IMAGE_NAME}" "${CHANNEL}" > /usr/share/avola/live
+
+# --- Installer ---------------------------------------------------------------------------------
+# Anaconda profile for ID=avola: everything from Fedora's KDE Atomic profile (btrfs, the EFI
+# folder "fedora" that shim is signed for) – Anaconda finds no profile for an unknown os_id.
+BASE=""
+for p in fedora-kinoite fedora-kde fedora; do
+    if grep -qs "^profile_id = ${p}$" /etc/anaconda/profile.d/*.conf; then BASE=${p}; break; fi
+done
+ls /etc/anaconda/profile.d/
+[[ -n ${BASE} ]]
+sed "s/@BASE@/${BASE}/" "${LIVE}/anaconda-avola.conf" > /etc/anaconda/profile.d/avola.conf
+cat /etc/anaconda/profile.d/avola.conf
+
+install -d /usr/share/avola/installer
+sed -e "s|@TARGET@|${TARGET}|g" "${LIVE}/avola-install.ks" > /usr/share/avola/installer/avola-install.ks
+printf '%%include /usr/share/avola/installer/avola-install.ks\n' > /usr/share/anaconda/interactive-defaults.ks
+cat /usr/share/avola/installer/avola-install.ks
+grep -q "ostree-image-signed:docker://${TARGET}" /usr/share/avola/installer/avola-install.ks
+
+# "Install Avola OS" in the app menu, and opened by itself at the live login
+DESK=/usr/share/applications/liveinst.desktop
+test -f "${DESK}"
+sed -i -e 's/^Name=.*/Name=Install Avola OS/' -e '/^Name\[/d' \
+       -e 's/^GenericName=.*/GenericName=Installer/' -e '/^GenericName\[/d' \
+       -e 's/^Comment=.*/Comment=Install Avola OS on this computer/' -e '/^Comment\[/d' "${DESK}"
+install -Dm644 "${DESK}" /etc/xdg/autostart/avola-install.desktop
+grep -qx 'Name=Install Avola OS' /etc/xdg/autostart/avola-install.desktop
+
+# --- Live initramfs ----------------------------------------------------------------------------
+mapfile -t KVERS < <(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n')
+[[ ${#KVERS[@]} -eq 1 ]] || { echo "expected one kernel, found: ${KVERS[*]}"; exit 1; }
+KVER=${KVERS[0]}
+DRACUT_NO_XATTR=1 dracut --force --no-hostonly --reproducible --zstd \
+    --add "dmsquash-live dmsquash-live-autooverlay" \
+    --kver "${KVER}" "/usr/lib/modules/${KVER}/initramfs.img"
+lsinitrd "/usr/lib/modules/${KVER}/initramfs.img" > /tmp/lsinitrd.txt
+grep -q 'dmsquash-live-root' /tmp/lsinitrd.txt
+ls -lh "/usr/lib/modules/${KVER}/initramfs.img"
+
+# --- UEFI files where Titanoboa expects them (/boot/efi/EFI/<vendor>) ----------------------
+# bootc images never write /boot; Fedora 45 keeps shim and GRUB under /usr/lib/efi/<package>/<version>/EFI.
+rm -rf /boot/efi/EFI
+mkdir -p /boot/efi
+for d in /usr/lib/efi/*/*/EFI; do
+    [[ -d ${d} ]] && cp -a "${d}" /boot/efi/
+done
+if [[ ! -f /boot/efi/EFI/fedora/gcdx64.efi || ! -f /boot/efi/EFI/fedora/shimx64.efi ]]; then
+    # Older layout: unpack the packages and find the files by name (Valhalla, lessons-learned §7)
+    WORK=/tmp/efi-unpack
+    mkdir -p "${WORK}/rpms" "${WORK}/root"
+    dnf5 -y download --destdir="${WORK}/rpms" shim-x64 grub2-efi-x64 grub2-efi-x64-cdboot
+    for r in "${WORK}"/rpms/*.rpm; do (cd "${WORK}/root" && rpm2cpio "${r}" | cpio -idmu --quiet); done
+    for f in shimx64.efi grubx64.efi mmx64.efi gcdx64.efi; do
+        src=$(find "${WORK}/root" -type f -iname "${f}" | sort | head -n1)
+        [[ -n ${src} ]] && install -Dm644 "${src}" "/boot/efi/EFI/fedora/${f}"
+    done
+    install -Dm644 /boot/efi/EFI/fedora/shimx64.efi /boot/efi/EFI/BOOT/BOOTX64.EFI
+    rm -rf "${WORK}"
+fi
+# shim from the stick: BOOTX64.EFI starts grubx64.efi next to it. fbx64.efi (fallback) would
+# write boot entries into the firmware from a USB stick – never on an installer medium.
+install -Dm644 /boot/efi/EFI/fedora/grubx64.efi /boot/efi/EFI/BOOT/grubx64.efi
+[[ -f /boot/efi/EFI/fedora/mmx64.efi ]] && install -Dm644 /boot/efi/EFI/fedora/mmx64.efi /boot/efi/EFI/BOOT/mmx64.efi
+rm -f /boot/efi/EFI/BOOT/fbx64.efi
+find /boot/efi/EFI -type f | sort
+for f in BOOT/BOOTX64.EFI BOOT/grubx64.efi fedora/shimx64.efi fedora/grubx64.efi fedora/gcdx64.efi; do
+    test -f "/boot/efi/EFI/${f}"
+done
+
+# --- Boot menu of the stick -------------------------------------------------------------------
+mkdir -p /usr/lib/bootc-image-builder
+cat > /usr/lib/bootc-image-builder/iso.yaml <<EOF
+label: "${LABEL}"
+grub2:
+  default: 0
+  timeout: 10
+  entries:
+    - name: "Try or install Avola OS KDE"
+      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=${LABEL} enforcing=0 rd.live.image"
+      initrd: "/images/pxeboot/initrd.img"
+    - name: "Try or install Avola OS KDE (safe graphics)"
+      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=${LABEL} enforcing=0 rd.live.image nomodeset"
+      initrd: "/images/pxeboot/initrd.img"
+EOF
+cat /usr/lib/bootc-image-builder/iso.yaml
+
+dnf5 clean all
+rm -rf /var/cache/libdnf5/* /var/log/dnf5.log* 2>/dev/null || true

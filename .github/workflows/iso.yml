@@ -1,0 +1,159 @@
+name: Installer ISO
+
+# The installer ISO of an Avola OS KDE image for one release channel (docs: iso/, lessons-learned §7).
+#   1. the channel's current build, signature-checked, is copied onto the ISO → installing needs no internet
+#   2. live system = that image + live boot + Anaconda (iso/Containerfile.live), never pushed
+#   3. Titanoboa (pinned commit) makes the ISO
+#   4. VM test with UEFI + Secure Boot: boot, unattended install, boot the installed disk
+#   5. only a tested ISO is offered (artifact); screenshots always
+# The installed system then follows <image>:<channel> on ghcr.io like `avola-channel <channel>`.
+# A push that changes iso/ or this file builds the default (TUXEDO-DX, testing).
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: "Image"
+        type: choice
+        options: [avola-os-kde-tuxedo-dx, avola-os-kde-tuxedo-mini, avola-os-kde-amd]
+        default: avola-os-kde-tuxedo-dx
+      channel:
+        description: "Channel the ISO installs and the system then follows"
+        type: choice
+        options: [testing, stable, dev]
+        default: testing
+  push:
+    branches: [main]
+    paths:
+      - iso/**
+      - .github/workflows/iso.yml
+
+concurrency:
+  group: iso-${{ inputs.image || 'avola-os-kde-tuxedo-dx' }}-${{ inputs.channel || 'testing' }}
+  cancel-in-progress: true
+
+env:
+  IMAGE_NAME: ${{ inputs.image || 'avola-os-kde-tuxedo-dx' }}
+  CHANNEL: ${{ inputs.channel || 'testing' }}
+  REGISTRY: ghcr.io/markus-peter
+
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          large-packages: true
+
+      - uses: actions/checkout@v4
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: The channel's build (signature-checked)
+        id: image
+        run: |
+          set -euo pipefail
+          ref="${REGISTRY}/${IMAGE_NAME}:${CHANNEL}"
+          digest=$(skopeo inspect --format '{{.Digest}}' "docker://${ref}")
+          cosign verify --key cosign.pub "${REGISTRY}/${IMAGE_NAME}@${digest}" > /dev/null
+          version=$(skopeo inspect --format '{{index .Labels "org.opencontainers.image.version"}}' "docker://${REGISTRY}/${IMAGE_NAME}@${digest}")
+          [[ ${version} =~ ^[0-9]+\.[0-9]{8}(\.[0-9]+)?$ ]] || version="45.$(date -u +%Y%m%d)"
+          # avola-os-kde-tuxedo-dx → Avola-OS-KDE-TUXEDO-DX
+          shown=$(echo "${IMAGE_NAME^^}" | sed 's/^AVOLA-OS-KDE/Avola-OS-KDE/')
+          name="${shown}-${CHANNEL}-${version}"
+          echo "${ref} = ${digest} (${version}), signature ok"
+          {
+            echo "digest=${digest}"
+            echo "version=${version}"
+            echo "name=${name}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Copy the image onto the ISO payload
+        run: |
+          set -euo pipefail
+          mkdir -p iso/build
+          skopeo copy --retry-times 3 --preserve-digests \
+            "docker://${REGISTRY}/${IMAGE_NAME}@${{ steps.image.outputs.digest }}" "oci:iso/build/payload"
+          du -sh iso/build/payload
+          df -h /
+
+      - name: Build the live system
+        run: |
+          set -euo pipefail
+          sudo podman build --pull=always --security-opt label=disable --cap-add sys_admin \
+            -f iso/Containerfile.live \
+            --build-arg IMAGE="${REGISTRY}/${IMAGE_NAME}@${{ steps.image.outputs.digest }}" \
+            --build-arg IMAGE_NAME="${IMAGE_NAME}" --build-arg CHANNEL="${CHANNEL}" \
+            -t localhost/avola-live:latest .
+          rm -rf iso/build/payload
+          sudo podman rmi "${REGISTRY}/${IMAGE_NAME}@${{ steps.image.outputs.digest }}" || true
+          sudo podman image ls
+          df -h /
+
+      - name: Build the ISO (Titanoboa)
+        id: iso
+        uses: ublue-os/titanoboa@cb43b4bd9a015fa70dd12a92668fb8d928128416  # 2026-11-28
+        with:
+          image-ref: localhost/avola-live:latest
+
+      - name: Name and checksum
+        id: out
+        run: |
+          set -euo pipefail
+          name="${{ steps.image.outputs.name }}.iso"
+          mkdir -p output
+          mv "${{ steps.iso.outputs.iso-dest }}" "output/${name}"
+          sudo podman rmi -a -f > /dev/null 2>&1 || true
+          (cd output && sha256sum "${name}" | tee "${name}.sha256")
+          ls -lh output
+          size=$(stat -c %s "output/${name}")
+          echo "iso=output/${name}" >> "$GITHUB_OUTPUT"
+          echo "size=$(numfmt --to=iec "${size}")" >> "$GITHUB_OUTPUT"
+          df -h /
+
+      - name: Test in a VM (UEFI + Secure Boot)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf > /dev/null
+          ls -l /dev/kvm
+          bash iso/test/test-iso.sh "${{ steps.out.outputs.iso }}" \
+            "${REGISTRY}/${IMAGE_NAME}:${CHANNEL}" shots
+
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso-test-shots-${{ steps.image.outputs.name }}
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload the ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.image.outputs.name }}-iso
+          path: output/
+          compression-level: 0     # an ISO doesn't compress further
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### ${{ steps.image.outputs.name }}"
+            echo "- image: \`${REGISTRY}/${IMAGE_NAME}@${{ steps.image.outputs.digest }}\` (${{ steps.image.outputs.version }})"
+            echo "- installs it from the stick, then follows \`${REGISTRY}/${IMAGE_NAME}:${CHANNEL}\`"
+            echo "- ISO size: ${{ steps.out.outputs.size }}"
+            if [[ -n "${{ steps.out.outputs.iso }}" ]]; then
+              echo "- sha256: \`$(cut -d' ' -f1 "${{ steps.out.outputs.iso }}.sha256" 2>/dev/null)\`"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

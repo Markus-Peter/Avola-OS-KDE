@@ -1,0 +1,19 @@
+# Live variant of an Avola OS KDE image, for the installer ISO (iso.yml).
+# Built only inside the ISO workflow and never pushed – the image machines run stays untouched.
+#   IMAGE       the published image, by digest (ghcr.io/markus-peter/<image>@sha256:…)
+#   IMAGE_NAME  e.g. avola-os-kde-tuxedo-dx
+#   CHANNEL     dev | testing | stable – what the installed system follows afterwards
+# The image to install is copied onto the ISO (iso/build/payload, an OCI directory made by
+# the workflow with skopeo), so installing needs no internet.
+ARG IMAGE
+FROM ${IMAGE}
+
+ARG IMAGE_NAME
+ARG CHANNEL
+COPY iso/live/ /tmp/live/
+COPY iso/build-live.sh /tmp/build-live.sh
+RUN IMAGE_NAME="${IMAGE_NAME}" CHANNEL="${CHANNEL}" bash /tmp/build-live.sh && rm -rf /tmp/build-live.sh /tmp/live
+
+# Last, so a fix in build-live.sh doesn't copy the 4 GB again in a local build
+COPY iso/build/payload/ /usr/share/avola/install-image/
+RUN test -f /usr/share/avola/install-image/index.json && test -f /usr/share/avola/install-image/oci-layout
