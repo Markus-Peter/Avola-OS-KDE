@@ -426,3 +426,8 @@ done
 bash "${CTX}/build_files/check-desktop.sh"
 dnf5 clean all
 rm -rf /var/log/dnf5* /var/lib/dnf /tmp/* || true
+
+# Secure Boot helper + Avola's public driver key (2026-12-23)
+bash -n /usr/bin/avola-secureboot
+test -x /usr/bin/avola-secureboot
+openssl x509 -inform DER -in /usr/share/avola/keys/avola-mok.der -noout -subject | grep -q 'Avola OS kernel module signing key'

@@ -716,3 +716,16 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
   language's **glibc locale** – glibc ignores `LANGUAGE` under the C locale and without the langpack.
   40-look.sh installs `glibc-langpack-*` for the 9 languages unless `glibc-all-langpacks` is there, and fails
   if a locale is missing. Build check: `LANG=de_DE.UTF-8 LANGUAGE=de avola-sizes pointer 99` must be German.
+
+## Secure Boot: Avola's own driver key (2026-12-23)
+
+- Until now DKMS signed the TUXEDO drivers with a throwaway key it generated in every build
+  (`/var/lib/dkms/mok.key`, "Certificate or key are missing, generating self signed certificate") – nobody could
+  enroll that, so with Secure Boot on the drivers were refused.
+- Now: private key = repo secret `MOK_PRIVATE_KEY` (Markus made it 2026-12-23, Fedora's kmod key settings:
+  codeSigning + OID 1.3.6.1.4.1.2312.16.1.2), passed as build secret `MOK_KEY` (`/run/secrets/MOK_KEY`, never in a
+  layer); public key = `system_files/usr/share/avola/keys/avola-mok.der` (SHA-256 02b31844…). build.yml checks the
+  pair before building; 20-hw-tuxedo.sh points DKMS's `mok_signing_key`/`mok_certificate` at them only for the
+  build and fails if any module isn't signed by "Avola OS kernel module signing key".
+- Users enroll with `avola-secureboot enroll` (pkexec mokutil --import, their own one-time password, then the
+  blue MOK screen at the next boot – US keyboard layout). The ISO's install dialog will do the same.

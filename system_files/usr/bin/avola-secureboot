@@ -1,0 +1,58 @@
+#!/usr/bin/bash
+# Avola OS: Secure Boot and Avola's driver key.
+#   avola-secureboot status   – is Secure Boot on, is Avola's key enrolled, are the drivers signed and loaded
+#   avola-secureboot enroll   – ask to enroll Avola's key: you choose a one-time password, then reboot and
+#                               confirm it in the blue "MOK management" screen (admin password first)
+# The TUXEDO drivers are built by Avola and signed with Avola's own key; Secure Boot only loads them
+# once that key is enrolled. Fedora's own parts (shim, GRUB, kernel) are signed by Fedora already.
+set -uo pipefail
+CERT=/usr/share/avola/keys/avola-mok.der
+MODS=(tuxedo_keyboard tuxedo_io)
+
+own_modules() { modinfo -F signer "${MODS[0]}" >/dev/null 2>&1; }
+
+status() {
+    local sb enrolled pending
+    sb=$(mokutil --sb-state 2>/dev/null | head -1)
+    echo "Secure Boot: ${sb:-unknown (not a UEFI system?)}"
+    if ! own_modules; then
+        echo "This image has no drivers of its own – Avola's key is not needed."
+        return 0
+    fi
+    if mokutil --test-key "${CERT}" 2>/dev/null | grep -q 'already enrolled'; then enrolled=yes; else enrolled=no; fi
+    if mokutil --list-new 2>/dev/null | grep -q 'Avola OS'; then pending=yes; else pending=no; fi
+    echo "Avola's key enrolled: ${enrolled}"
+    [[ ${pending} == yes ]] && echo "Waiting for the next boot: confirm it in the blue MOK management screen."
+    local m loaded
+    for m in "${MODS[@]}"; do
+        if lsmod | grep -q "^${m} "; then loaded=loaded; else loaded="not loaded"; fi
+        echo "  ${m}: signed by '$(modinfo -F signer "${m}" 2>/dev/null)', ${loaded}"
+    done
+    if [[ ${sb} == *enabled* && ${enrolled} == no ]]; then
+        echo "→ Run: avola-secureboot enroll"
+    fi
+}
+
+enroll() {
+    if ! own_modules; then echo "This image has no drivers of its own – nothing to enroll."; return 0; fi
+    if mokutil --test-key "${CERT}" 2>/dev/null | grep -q 'already enrolled'; then
+        echo "Avola's key is already enrolled."; return 0
+    fi
+    cat <<'EOF'
+Enrolling Avola's driver key
+
+1. Type your admin password (next prompt).
+2. Choose a ONE-TIME password and type it twice. You need it only once, on the next boot.
+   The next boot screen uses a US keyboard: use only letters and digits – no y, no z, no symbols.
+3. Reboot. A blue screen "Perform MOK management" appears – press a key within 10 seconds, then:
+   Enroll MOK → Continue → Yes → type your one-time password → Reboot.
+EOF
+    pkexec mokutil --import "${CERT}" || { echo "Not enrolled (cancelled)."; return 1; }
+    echo "Done – reboot now and confirm in the blue screen."
+}
+
+case ${1:-status} in
+    status) status ;;
+    enroll) enroll ;;
+    *) echo "usage: avola-secureboot status|enroll" >&2; exit 2 ;;
+esac

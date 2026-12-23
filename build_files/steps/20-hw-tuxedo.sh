@@ -49,11 +49,37 @@ SRC_DIR=$(ls -d /usr/src/tuxedo-drivers-* | head -n1)
 DKMS_VER=${SRC_DIR##*/tuxedo-drivers-}
 echo "tuxedo-drivers ${DRV_VER}, DKMS source ${SRC_DIR}"
 
+# Secure Boot (Markus 2026-12-23): sign the drivers with Avola's own key. The private half comes in as
+# a build secret (/run/secrets/MOK_KEY, never in a layer); the public half is the one users enroll
+# (avola-secureboot enroll, or the ISO's install dialog). Without this, DKMS made a throwaway key per
+# build (/var/lib/dkms/mok.key) that nobody could enroll – so Secure Boot refused the drivers.
+MOK_KEY=/run/secrets/MOK_KEY
+MOK_CERT=${CTX}/system_files/usr/share/avola/keys/avola-mok.der
+test -s "${MOK_KEY}" || { echo "::error::no driver signing key (build secret MOK_KEY)"; exit 1; }
+set +x
+[[ $(openssl pkey -in "${MOK_KEY}" -pubout | sha256sum) == "$(openssl x509 -inform DER -in "${MOK_CERT}" -noout -pubkey | sha256sum)" ]] ||
+    { echo "::error::MOK_KEY does not belong to avola-mok.der"; exit 1; }
+set -x
+install -d /etc/dkms
+cp -a /etc/dkms/framework.conf /tmp/framework.conf.orig 2>/dev/null || true
+printf 'mok_signing_key="%s"\nmok_certificate="%s"\n' "${MOK_KEY}" "${MOK_CERT}" >> /etc/dkms/framework.conf
+
 dkms add     -m tuxedo-drivers -v "${DKMS_VER}" || true
 dkms build   -m tuxedo-drivers -v "${DKMS_VER}" -k "${KVER}"
 dkms install -m tuxedo-drivers -v "${DKMS_VER}" -k "${KVER}" --force
 
 depmod -a "${KVER}"
+
+# Back to the package's own DKMS settings (the key path only made sense during the build)
+if [[ -f /tmp/framework.conf.orig ]]; then cp -a /tmp/framework.conf.orig /etc/dkms/framework.conf; else rm -f /etc/dkms/framework.conf; fi
+# Every module we built must carry Avola's signature – else Secure Boot refuses it
+mods=$(find "/usr/lib/modules/${KVER}/extra" -type f \( -name 'tuxedo*' -o -name 'uniwill*' -o -name 'clevo*' \))
+[[ -n ${mods} ]]
+for f in ${mods}; do
+    signer=$(modinfo -F signer "${f}")
+    [[ ${signer} == "Avola OS kernel module signing key" ]] || { echo "::error::${f##*/} is signed by '${signer:-nobody}'"; exit 1; }
+done
+echo "TUXEDO drivers: $(wc -w <<<"${mods}") modules signed by Avola's key"
 
 # Sanity check: the main modules must exist for the image kernel
 for m in tuxedo_keyboard tuxedo_io; do
@@ -80,6 +106,13 @@ rpm -e --nodeps "kernel-devel-matched-${KVER}" "kernel-devel-${KVER}"
 systemctl disable dkms.service 2>/dev/null || true
 
 rpm -q tuxedo-control-center tuxedo-drivers
+
+# mokutil enrolls the public key (avola-secureboot enroll); the private key must not be in the image
+rpm -q mokutil >/dev/null || dnf5 -y install "${NOKERNEL[@]}" mokutil
+command -v mokutil
+if grep -rlsI -- '-----BEGIN PRIVATE KEY-----' /etc /usr/share/avola /var/lib 2>/dev/null; then
+    echo "::error::a private key was left in the image"; exit 1
+fi
 
 # TCC's tray (Electron) crashes when it's stopped ("GPU process isn't usable", trap int3) and holds
 # the logout up until systemd's 10 s SIGKILL; a login inside those 10 s fails (ksplashqml "Failed to

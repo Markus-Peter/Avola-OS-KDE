@@ -74,6 +74,27 @@ jobs:
           fi
           echo "key present"
 
+      # Secure Boot (2026-12-23): the TUXEDO drivers are signed with Avola's own key during the build.
+      # Secret MOK_PRIVATE_KEY = the private half; system_files/usr/share/avola/keys/avola-mok.der = the
+      # public half that users enroll. Check they belong together before spending the build time.
+      - name: Driver signing key present and matching avola-mok.der
+        if: github.event_name != 'pull_request'
+        env:
+          MOK_PRIVATE_KEY: ${{ secrets.MOK_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MOK_PRIVATE_KEY}" ]; then
+            echo "::error::Repository secret MOK_PRIVATE_KEY is not set – the TUXEDO drivers could not be signed (gh secret set MOK_PRIVATE_KEY < avola-mok.key)"
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "${MOK_PRIVATE_KEY}" > "${RUNNER_TEMP}/mok.key"
+          a=$(openssl pkey -in "${RUNNER_TEMP}/mok.key" -pubout | sha256sum)
+          b=$(openssl x509 -inform DER -in system_files/usr/share/avola/keys/avola-mok.der -noout -pubkey | sha256sum)
+          rm -f "${RUNNER_TEMP}/mok.key"
+          [ "${a}" = "${b}" ] || { echo "::error::MOK_PRIVATE_KEY does not belong to avola-mok.der"; exit 1; }
+          echo "driver signing key present and matching"
+
       - name: Free disk space
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
@@ -131,17 +152,20 @@ jobs:
       - name: Build image
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MOK_PRIVATE_KEY: ${{ secrets.MOK_PRIVATE_KEY }}
         run: |
           umask 077; printf '%s' "${GH_TOKEN}" > "${RUNNER_TEMP}/gh_token"
+          printf '%s\n' "${MOK_PRIVATE_KEY}" > "${RUNNER_TEMP}/mok_key"
           sudo podman build --pull=newer \
             --secret "id=GITHUB_TOKEN,src=${RUNNER_TEMP}/gh_token" \
+            --secret "id=MOK_KEY,src=${RUNNER_TEMP}/mok_key" \
             --build-arg SPIN=${{ matrix.spin }} \
             --build-arg BASE=${{ matrix.base }} \
             --build-arg FEDORA_VERSION=${{ matrix.fedora }} \
             --build-arg IMAGE_VENDOR=${{ github.repository_owner }} \
             --build-arg IMAGE_VERSION=${{ steps.tags.outputs.version }} \
             -f Containerfile -t localhost/${IMAGE_NAME}:raw .
-          rm -f "${RUNNER_TEMP}/gh_token"
+          rm -f "${RUNNER_TEMP}/gh_token" "${RUNNER_TEMP}/mok_key"
 
       # Split the one big build layer into many layers grouped by package, so
       # updates only download what changed. Files without a package go by their
