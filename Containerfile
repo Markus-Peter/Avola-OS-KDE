@@ -32,6 +32,13 @@ COPY build_files/versions.env build_files/burn-my-windows.sh /src/
 RUN dnf5 -y install --setopt=install_weak_deps=False git gettext perl python3 \
     && bash /src/burn-my-windows.sh /out
 
+# The KDE shell's translations (Markus 2026-12-23: 9 languages), compiled from the pinned commit;
+# msgfmt (gettext) stays in this stage, only the .mo files go into the image (40-look.sh).
+FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS shelli18n
+COPY build_files/versions.env build_files/shell-i18n.sh /src/
+RUN dnf5 -y install --setopt=install_weak_deps=False git gettext \
+    && bash /src/shell-i18n.sh /out
+
 # Bootc Image Switcher (Markus-Peter/Linux-Apps), built from the commit pinned in
 # versions.env. Compiler and Qt headers stay in this stage, not in the image.
 FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS linuxapps
@@ -63,6 +70,7 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=bind,from=lists,source=/out,target=/lists \
     --mount=type=bind,from=krohnkite,source=/out,target=/krohnkite \
     --mount=type=bind,from=burnmywindows,source=/out,target=/burnmywindows \
+    --mount=type=bind,from=shelli18n,source=/out,target=/shelli18n \
     --mount=type=bind,from=linuxapps,source=/out,target=/linuxapps \
     --mount=type=cache,dst=/var/cache/libdnf5 \
     --mount=type=tmpfs,dst=/tmp \

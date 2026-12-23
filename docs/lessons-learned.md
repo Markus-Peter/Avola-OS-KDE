@@ -706,3 +706,13 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
   Omarchy's terminal/browser/editor launchers, btop, Herdr …) that call `omarchy-*` helpers. On KDE they fail with
   "Could not find the program" – they aren't Avola's, and the image can't (and mustn't) fix entries in a home
   folder. Delete them; what's worth keeping goes into PTLA (Spotify and Herdr, Linux-Apps `aeef231`).
+
+## Translations (2026-12-23)
+
+- The shell's `.po` files are compiled in the Containerfile stage `shelli18n` (`build_files/shell-i18n.sh`,
+  fedora + gettext); only the `.mo` files go into the image (40-look.sh copies `/shelli18n/usr/share/locale`).
+  The shell's `install.sh` alone would print "translations not installed" – the image has no msgfmt.
+- At run time two things are needed: the `gettext` command (gettext-runtime, for the bash commands) and the
+  language's **glibc locale** – glibc ignores `LANGUAGE` under the C locale and without the langpack.
+  40-look.sh installs `glibc-langpack-*` for the 9 languages unless `glibc-all-langpacks` is there, and fails
+  if a locale is missing. Build check: `LANG=de_DE.UTF-8 LANGUAGE=de avola-sizes pointer 99` must be German.

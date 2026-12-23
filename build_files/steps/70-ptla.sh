@@ -71,3 +71,10 @@ echo "dx needs on ${EDITION}:"
 for c in clamscan podman-compose xfreerdp distrobox protonvpn-app; do
     printf '  %-15s %s\n' "${c}" "$(command -v "${c}" || echo missing)"
 done
+
+# Shell handover 2026-12-23 afternoon: PTLA's retint with colours, catalogue in 9 languages
+ptla_help=$(QT_QPA_PLATFORM=offscreen timeout 20 ptla --help 2>&1 || true)
+grep -q -- '--accent' <<<"${ptla_help}" || { echo "::error::ptla --help doesn't know --accent (Linux-Apps pin?)"; exit 1; }
+n=$(find /usr/share/ptla/catalogue/i18n -name '*.json' | wc -l)
+((n >= 9)) || { echo "::error::PTLA catalogue translations: ${n} files, 9 expected"; exit 1; }
+echo "PTLA catalogue translations: ${n}"

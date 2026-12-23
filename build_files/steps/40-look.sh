@@ -25,6 +25,27 @@ fetch "${THEMES_REPO}" "${THEMES_COMMIT}" /tmp/themes
 # --- KDE shell --------------------------------------------------------------------
 bash /tmp/kde-shell/install.sh /
 
+# Translations (Markus 2026-12-23: 9 languages): install.sh can't compile them here (no msgfmt in the
+# image), the "shelli18n" stage did – copy its .mo files in. Avola follows KDE's language setting.
+cp -a /shelli18n/usr/share/locale/. /usr/share/locale/
+for lang in de it fr es pt_BR hi zh_CN ru en_US; do
+    test -s "/usr/share/locale/${lang}/LC_MESSAGES/avola-shell.mo"
+    n=$(find "/usr/share/locale/${lang}/LC_MESSAGES" -name 'plasma_applet_org.avola.*.mo' | wc -l)
+    ((n >= 5)) || { echo "::error::${lang}: only ${n} Avola widget catalogues"; exit 1; }
+done
+# …and at run time: the bash commands call gettext (gettext-runtime), and glibc only translates in a
+# locale it has (LANGUAGE is ignored under C, and without the langpack)
+command -v gettext >/dev/null || dnf5 -y install --setopt=install_weak_deps=False gettext-runtime
+command -v gettext
+if ! rpm -q glibc-all-langpacks >/dev/null; then
+    dnf5 -y install --setopt=install_weak_deps=False \
+        glibc-langpack-{de,it,fr,es,pt,hi,zh,ru,en}
+fi
+have=$(locale -a)
+for l in de_DE it_IT fr_FR es_ES pt_BR hi_IN zh_CN ru_RU en_US; do
+    grep -qi "^${l}\.utf-\?8$" <<<"${have}" || { echo "::error::glibc locale ${l}.UTF-8 missing"; exit 1; }
+done
+
 # --- colour-maker (from the themes repo – no theme, only the program) ----------------
 # avola-colours calls it for downloaded themes with colour presets (Supernova).
 install -d /usr/share/avola/colour-maker
@@ -350,6 +371,8 @@ cat > /etc/xdg/kwinrc <<'EOF'
 [org.kde.kdecoration2]
 ButtonsOnLeft=M
 ButtonsOnRight=IAX
+BorderSize=Large
+BorderSizeAuto=false
 
 [Desktops]
 Number=4
@@ -368,6 +391,41 @@ Name=Avola
 Parent=FALLBACK/
 EOF
 printf '[Desktop Entry]\nDefaultProfile=Avola.profile\n' > /etc/xdg/konsolerc
+
+# Markus 2026-12-23 (Avola settings → Pointer and window borders; avola-sizes' "default" = these):
+# window borders Large (above: easier to grab), pointer 32 px (4K 27"/32"), wider grab zone around
+# dividers in KDE apps (Breeze default 12)
+printf '[Mouse]\ncursorSize=32\n' > /etc/xdg/kcminputrc
+printf '[Style]\nSplitterProxyEnabled=true\nSplitterProxyWidth=20\n' > /etc/xdg/breezerc
+# Scroll bars in GTK apps always visible (KDE's GTK settings write the user's settings.ini without this key)
+for v in gtk-3.0 gtk-4.0; do
+    f=/etc/${v}/settings.ini
+    install -d "/etc/${v}"
+    [[ -f ${f} ]] || printf '[Settings]\n' > "${f}"
+    grep -q '^\[Settings\]' "${f}" || printf '\n[Settings]\n' >> "${f}"
+    if grep -q '^gtk-overlay-scrolling=' "${f}"; then
+        sed -i 's/^gtk-overlay-scrolling=.*/gtk-overlay-scrolling=false/' "${f}"
+    else
+        sed -i '/^\[Settings\]/a gtk-overlay-scrolling=false' "${f}"
+    fi
+    grep -qx 'gtk-overlay-scrolling=false' "${f}"
+done
+
+# Checks from the shell handover (2026-12-23 afternoon): avola-sizes knows the image's defaults,
+# a command speaks German in a German session, the colour-maker is the themes pin's (Supernova Black)
+test -x /usr/bin/avola-sizes
+chk_home=$(mktemp -d)
+sizes=$(HOME=${chk_home} XDG_CONFIG_HOME=${chk_home}/.config avola-sizes status 2>&1) || true
+echo "avola-sizes status: ${sizes}"
+grep -q '"pointerDefault": *32' <<<"${sizes}" && grep -q '"borderDefault": *"Large"' <<<"${sizes}" ||
+    echo "::warning::avola-sizes status doesn't show 32 / Large as the defaults – check in the VM"
+de=$(HOME=${chk_home} LANG=de_DE.UTF-8 LANGUAGE=de avola-sizes pointer 99 2>&1) || true
+echo "German: ${de}"
+grep -q 'Zeigergröße' <<<"${de}" || { echo "::error::avola-sizes doesn't speak German (translations / locale)"; exit 1; }
+printf '{"theme": "supernova", "surface": "black", "mode": "dark"}' > "${chk_home}/job.json"
+cm=$(python3 -I /usr/share/avola/colour-maker/colour_maker.py --input "${chk_home}/job.json" --out "${chk_home}/out" | tail -1)
+python3 -I -c 'import json,sys; r=json.loads(sys.argv[1])["roles"]; assert (r["window"], r["bar"]) == ("#09090A", "#111113"), r' "${cm}"
+rm -rf "${chk_home}"
 
 # What went into the image
 install -d /usr/share/avola
