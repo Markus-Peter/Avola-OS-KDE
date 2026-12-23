@@ -14,7 +14,7 @@ LIVE=/tmp/live
 # Never touch the kernel: Fedora's signed kernel boots with Secure Boot (same rule as the image build)
 NOKERNEL=(--exclude=kernel --exclude=kernel-core --exclude='kernel-modules*')
 
-mkdir -p /var/tmp /var/opt "$(realpath /root)"
+mkdir -p /var/tmp /var/opt "$(realpath /root)" /etc/udev/rules.d
 
 # --- Packages --------------------------------------------------------------------------------
 # libblockdev plugins by name: blivet only recommends them, and without them Anaconda shows no disks
@@ -37,6 +37,28 @@ sed -i 's/^#\?livesys_session=.*/livesys_session="kde"/' /etc/sysconfig/livesys
 grep -qx 'livesys_session="kde"' /etc/sysconfig/livesys
 systemctl enable livesys.service livesys-late.service
 systemctl enable qemu-guest-agent.service 2>/dev/null || true   # VM install test (iso/test)
+
+# The live user's login: livesys-scripts edits /etc/sddm.conf, and on Avola the result was a greeter
+# with SDDM's built-in compositor default (weston, not installed) crashing in a loop and no
+# autologin (ISO run 3, 2026-12-23). So a small unit writes /etc/sddm.conf itself after livesys
+# and before SDDM starts: autologin into Avola's Plasma session, KWin as the greeter's compositor.
+SESSION=$(sed -n 's/^Session=//p' /usr/share/avola/sddm-state.conf)
+SESSION=$(basename "${SESSION}")
+[[ -n ${SESSION} ]] && test -f "/usr/share/wayland-sessions/${SESSION}"
+sed "s/@SESSION@/${SESSION}/" "${LIVE}/avola-live-sddm.conf" > /usr/share/avola/live-sddm.conf
+install -Dm644 "${LIVE}/avola-live-login.service" /usr/lib/systemd/system/avola-live-login.service
+systemctl enable avola-live-login.service
+cat /usr/share/avola/live-sddm.conf
+
+# udftools' rule runs pktsetup on every CD drive; on the VM's virtual drive it fails and runs
+# again, so udev never settles and Anaconda waits 5 minutes at each step (ISO run 3). A USB
+# stick is no CD drive – the rule does nothing useful in the live system.
+for r in /usr/lib/udev/rules.d/*.rules; do
+    if grep -q pktsetup "${r}"; then
+        ln -sf /dev/null "/etc/udev/rules.d/$(basename "${r}")"
+        echo "live system: udev rule ${r} off"
+    fi
+done
 
 # Nothing in the live session updates or sets up the machine – it is thrown away at shutdown
 for u in rpm-ostreed-automatic.timer bootc-fetch-apply-updates.timer avola-flathub.timer \

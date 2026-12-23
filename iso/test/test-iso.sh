@@ -92,12 +92,14 @@ guest 180 '
     cat /proc/cmdline
     echo "livesys enabled: $(systemctl is-enabled livesys livesys-late 2>&1 | tr "\n" " ")"
     systemctl status livesys livesys-late --no-pager -l 2>&1 | head -30
+    echo "--- sddm config"; grep -v -E "^\s*(#|$)" /etc/sddm.conf; for f in /usr/lib/sddm/sddm.conf.d/* /etc/sddm.conf.d/*; do echo "## $f"; grep -v -E "^\s*(#|$)" "$f"; done
     echo "--- jobs"; systemctl list-jobs --no-legend | head -20
     echo "--- udev workers / modprobe"; ps -eo pid,etime,args --sort=-etime | grep -E "udev|modprobe|systemd-run" | grep -v grep | head -20
     echo "--- udevd"; journalctl -b -u systemd-udevd --no-pager | tail -30
     echo "--- greeter"; journalctl -b --no-pager | grep -iE "greeter|kwin_wayland|sddm\[" | grep -v pam_unix | tail -25
     for f in /var/lib/sddm/.local/share/sddm/*.log; do [ -f "$f" ] && { echo "### $f"; tail -30 "$f"; }; done
     echo "--- warnings"; journalctl -b -p warning --no-pager | grep -v pam_unix | tail -40' | cut -c1-260
+grep -q "^session: [1-9]" <<< "${live}" || echo "::warning::the live user is not logged in (see 2-live-desktop)"
 settle=$(guest 60 'udevadm settle --timeout=40 && echo yes || echo no')
 echo "udev settles: ${settle}"
 [[ ${settle} == yes ]] || fail "udev never settles in the live system – Anaconda waits 5 minutes at each step"
