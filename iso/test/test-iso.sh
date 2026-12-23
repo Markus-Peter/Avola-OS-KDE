@@ -87,6 +87,20 @@ live=$(guest 60 '
 printf '%s\n' "${live}"
 grep -qx "secure boot: SecureBoot enabled" <<< "${live}" || fail "Secure Boot is not on in the live system"
 grep -qx "install image: yes" <<< "${live}" || fail "the image copy is missing on the stick"
+echo "--- live system details"
+guest 180 '
+    cat /proc/cmdline
+    echo "livesys enabled: $(systemctl is-enabled livesys livesys-late 2>&1 | tr "\n" " ")"
+    systemctl status livesys livesys-late --no-pager -l 2>&1 | head -30
+    echo "--- jobs"; systemctl list-jobs --no-legend | head -20
+    echo "--- udev workers / modprobe"; ps -eo pid,etime,args --sort=-etime | grep -E "udev|modprobe|systemd-run" | grep -v grep | head -20
+    echo "--- udevd"; journalctl -b -u systemd-udevd --no-pager | tail -30
+    echo "--- greeter"; journalctl -b --no-pager | grep -iE "greeter|kwin_wayland|sddm\[" | grep -v pam_unix | tail -25
+    for f in /var/lib/sddm/.local/share/sddm/*.log; do [ -f "$f" ] && { echo "### $f"; tail -30 "$f"; }; done
+    echo "--- warnings"; journalctl -b -p warning --no-pager | grep -v pam_unix | tail -40' | cut -c1-260
+settle=$(guest 60 'udevadm settle --timeout=40 && echo yes || echo no')
+echo "udev settles: ${settle}"
+[[ ${settle} == yes ]] || fail "udev never settles in the live system – Anaconda waits 5 minutes at each step"
 
 echo "=== 2. unattended installation (the ISO's own avola-install.ks)"
 ks=$(base64 -w0 < "${here}/test.ks")
@@ -96,9 +110,10 @@ guest 60 "echo ${ks} | base64 -d > /tmp/avola-test.ks && systemd-run --unit=avol
     || fail "could not start Anaconda"
 t=0
 ended=""
-while running && (( t < 3600 )); do
-    sleep 30; t=$((t + 30))
-    (( t % 300 == 0 )) && shot "3-install-$((t / 60))min"
+begin=${SECONDS}
+while running && (( SECONDS - begin < 4800 )); do
+    sleep 30; t=$((SECONDS - begin))
+    (( (t / 30) % 10 == 0 )) && shot "3-install-$((t / 60))min"
     state=$(guest 20 'systemctl is-active avola-test-install' 2>/dev/null)
     if [[ ${state} == failed || ${state} == inactive ]]; then
         # Anaconda ended; after a good install the kickstart powers the VM off – give it time
