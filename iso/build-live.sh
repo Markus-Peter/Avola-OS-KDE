@@ -41,7 +41,7 @@ systemctl enable qemu-guest-agent.service 2>/dev/null || true   # VM install tes
 # Nothing in the live session updates or sets up the machine – it is thrown away at shutdown
 for u in rpm-ostreed-automatic.timer bootc-fetch-apply-updates.timer avola-flathub.timer \
          avola-gpu-memory.service avola-migrate.service avola-grub-sync.service \
-         rpm-ostree-countme.timer fwupd-refresh.timer; do
+         rpm-ostree-countme.timer fwupd-refresh.timer bootloader-update.service; do
     systemctl disable "${u}" 2>/dev/null || true
 done
 for u in avola-user-setup.service avola-app-update.timer; do

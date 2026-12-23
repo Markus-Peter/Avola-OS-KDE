@@ -79,7 +79,11 @@ live=$(guest 60 '
     echo "install image: $(test -f /usr/share/avola/install-image/index.json && echo yes || echo no)"
     echo "session: $(loginctl list-sessions --no-legend 2>/dev/null | grep -c liveuser)"
     echo "failed units: $(systemctl --failed --no-legend | wc -l)"; systemctl --failed --no-legend
-    echo "kernel: $(uname -r)"; free -g | sed -n 1,2p; df -h /var/tmp / | tail -2')
+    echo "kernel: $(uname -r)"; free -g | sed -n 1,2p; df -h /var/tmp / | tail -2
+    echo "units: sddm $(systemctl is-active sddm) livesys $(systemctl is-active livesys) livesys-late $(systemctl is-active livesys-late)"
+    loginctl list-sessions --no-legend 2>/dev/null
+    grep -rs -A3 "^\[Autologin\]" /etc/sddm.conf /etc/sddm.conf.d /usr/lib/sddm/sddm.conf.d
+    journalctl -b -u sddm --no-pager 2>/dev/null | tail -15')
 printf '%s\n' "${live}"
 grep -qx "secure boot: SecureBoot enabled" <<< "${live}" || fail "Secure Boot is not on in the live system"
 grep -qx "install image: yes" <<< "${live}" || fail "the image copy is missing on the stick"
@@ -88,7 +92,7 @@ echo "=== 2. unattended installation (the ISO's own avola-install.ks)"
 ks=$(base64 -w0 < "${here}/test.ks")
 guest 60 "echo ${ks} | base64 -d > /tmp/avola-test.ks && systemd-run --unit=avola-test-install \
     --property=StandardOutput=file:/tmp/avola-test-install.log --property=StandardError=inherit \
-    --setenv=LANG=en_US.UTF-8 anaconda --liveinst --cmdline --kickstart=/tmp/avola-test.ks" \
+    --setenv=LANG=en_US.UTF-8 anaconda --cmdline --kickstart=/tmp/avola-test.ks" \
     || fail "could not start Anaconda"
 t=0
 ended=""
@@ -108,6 +112,7 @@ if running; then
                         /tmp/storage.log /tmp/avola-pre-install.log /tmp/avola-post-channel.log; do
                    [ -f "$f" ] && { echo "### $f"; tail -60 "$f"; }
                done; journalctl -u avola-test-install --no-pager | tail -40' | cut -c1-240
+    ls -l "${SHOTS}"
     fail "the installation did not finish (state: ${state:-unknown}, after ${t} s)"
 fi
 echo "the installation took about $((t / 60)) minutes"
@@ -147,4 +152,5 @@ else
 fi
 sleep 30; shot 6-login-screen
 stop
+ls -l "${SHOTS}"
 echo "ISO-TEST: ok"
