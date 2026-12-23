@@ -699,3 +699,10 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
   10 s fails (ksplashqml "Failed to create wl_display"). 20-hw-tuxedo.sh writes the template drop-in
   `/usr/lib/systemd/user/app-tuxedo-control-center-tray@.service.d/avola-stop.conf` with `TimeoutStopSec=3`.
   Drop-ins in /usr/lib apply to generator-made units too.
+
+## Omarchy leftovers in a copied home folder (2026-12-23)
+
+- A home folder copied from an Omarchy machine brings `~/.local/share/applications/*.desktop` entries (web apps,
+  Omarchy's terminal/browser/editor launchers, btop, Herdr …) that call `omarchy-*` helpers. On KDE they fail with
+  "Could not find the program" – they aren't Avola's, and the image can't (and mustn't) fix entries in a home
+  folder. Delete them; what's worth keeping goes into PTLA (Spotify and Herdr, Linux-Apps `aeef231`).
