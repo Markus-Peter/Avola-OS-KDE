@@ -73,8 +73,9 @@ for c in clamscan podman-compose xfreerdp distrobox protonvpn-app; do
 done
 
 # Shell handover 2026-12-23 afternoon: PTLA's retint with colours, catalogue in 9 languages
-ptla_help=$(QT_QPA_PLATFORM=offscreen timeout 20 ptla --help 2>&1 || true)
-grep -q -- '--accent' <<<"${ptla_help}" || { echo "::error::ptla --help doesn't know --accent (Linux-Apps pin?)"; exit 1; }
+# (ptla has no --help; the option is a plain C string in the program – grep -c, no pipe)
+n=$(grep -a -c -- '--accent' /usr/bin/ptla || true)
+((n >= 1)) || { echo "::error::ptla doesn't know --retint --accent (Linux-Apps pin?)"; exit 1; }
 n=$(find /usr/share/ptla/catalogue/i18n -name '*.json' | wc -l)
 ((n >= 9)) || { echo "::error::PTLA catalogue translations: ${n} files, 9 expected"; exit 1; }
 echo "PTLA catalogue translations: ${n}"
