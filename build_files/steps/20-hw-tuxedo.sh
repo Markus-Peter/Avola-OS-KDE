@@ -80,3 +80,21 @@ rpm -e --nodeps "kernel-devel-matched-${KVER}" "kernel-devel-${KVER}"
 systemctl disable dkms.service 2>/dev/null || true
 
 rpm -q tuxedo-control-center tuxedo-drivers
+
+# TCC's tray (Electron) crashes when it's stopped ("GPU process isn't usable", trap int3) and holds
+# the logout up until systemd's 10 s SIGKILL; a login inside those 10 s fails (ksplashqml "Failed to
+# create wl_display", VM 2026-12-23). The autostart entry becomes the user unit
+# app-<desktop id>@autostart.service (systemd-xdg-autostart-generator), so a template drop-in
+# app-tuxedo-control-center-tray@.service.d gives it 3 s.
+# (TCC's package installs /etc/xdg/autostart/tuxedo-control-center-tray.desktop – if it is renamed,
+# this drop-in no longer matches: say so)
+[[ -f /etc/xdg/autostart/tuxedo-control-center-tray.desktop ]] ||
+    echo "::warning::TCC's tray autostart entry has another name now – update the avola-stop.conf drop-in"
+install -d -m 755 /usr/lib/systemd/user/app-tuxedo-control-center-tray@.service.d
+cat > /usr/lib/systemd/user/app-tuxedo-control-center-tray@.service.d/avola-stop.conf <<'EOF'
+# Avola OS: TCC's tray crashes on stop and would hold the logout up for 10 s; a quick login then
+# fails (VM 2026-12-23). 20-hw-tuxedo.sh writes this.
+[Service]
+TimeoutStopSec=3
+EOF
+grep -qx 'TimeoutStopSec=3' /usr/lib/systemd/user/app-tuxedo-control-center-tray@.service.d/avola-stop.conf

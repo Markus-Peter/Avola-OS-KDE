@@ -687,3 +687,15 @@ namespaces `avola-theme,gladsheim-theme`. How the rename stays safe on machines 
 - A stand-in must carry neither `StartupWMClass` nor `MimeType` (else it also competes for links).
   `avola-app`'s `migrate_entries()` strips both, also from stand-ins made earlier – it runs on every call,
   the daily update included.
+
+## Logout and the TUXEDO Control Center tray (2026-12-23)
+
+- **Log out through KDE** (`org.kde.Shutdown /Shutdown logout`), never `loginctl terminate-session`: the latter
+  left Plasma's systemd user services (kwin_wayland, plasmashell, kded6) running, and the next login started a
+  second desktop into the first – the whole VM crashed (shell `275233b`).
+- **TCC's tray stops badly:** `app-tuxedo-control-center-tray@autostart.service` (from
+  `/etc/xdg/autostart/tuxedo-control-center-tray.desktop`, via systemd-xdg-autostart-generator) crashes on
+  stop (Electron, "GPU process isn't usable") and hangs until systemd's 10 s SIGKILL; a login inside those
+  10 s fails (ksplashqml "Failed to create wl_display"). 20-hw-tuxedo.sh writes the template drop-in
+  `/usr/lib/systemd/user/app-tuxedo-control-center-tray@.service.d/avola-stop.conf` with `TimeoutStopSec=3`.
+  Drop-ins in /usr/lib apply to generator-made units too.
