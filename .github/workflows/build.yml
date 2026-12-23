@@ -74,6 +74,14 @@ jobs:
           fi
           echo "key present"
 
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          large-packages: false
+
+      - uses: actions/checkout@v4
+
       # Secure Boot (2026-12-23): the TUXEDO drivers are signed with Avola's own key during the build.
       # Secret MOK_PRIVATE_KEY = the private half; system_files/usr/share/avola/keys/avola-mok.der = the
       # public half that users enroll. Check they belong together before spending the build time.
@@ -94,14 +102,6 @@ jobs:
           rm -f "${RUNNER_TEMP}/mok.key"
           [ "${a}" = "${b}" ] || { echo "::error::MOK_PRIVATE_KEY does not belong to avola-mok.der"; exit 1; }
           echo "driver signing key present and matching"
-
-      - name: Free disk space
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          tool-cache: true
-          large-packages: false
-
-      - uses: actions/checkout@v4
 
       - name: Install cosign
         if: github.event_name != 'pull_request'
