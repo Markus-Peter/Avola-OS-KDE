@@ -269,6 +269,29 @@ project doc `claude/palettes-from-valhalla.md`).
   user + an "Install" menu entry that is gone after installing (Hyprland plan).
 - ROG ISO: extra boot entries to test sleep variants.
 
+### Avola's installer ISO (first green run 2026-12-24, `.github/workflows/iso.yml`, `iso/`)
+
+- **How:** the channel's build (cosign-checked) is copied with skopeo into an OCI folder on the
+  ISO (`/usr/share/avola/install-image`); Anaconda installs it with
+  `ostreecontainer --transport=oci` (offline, about 4 min in the VM); a `%post --nochroot` sets the
+  origin to `ostree-image-signed:docker://ghcr.io/markus-peter/<image>:<channel>`. Titanoboa
+  (pinned commit) makes the ISO from `iso/Containerfile.live`. TUXEDO-DX: **9.8 GB** (16 GB stick;
+  too big for a GitHub release).
+- **Live login:** livesys-scripts left SDDM's greeter on its built-in default compositor (weston,
+  not installed) → greeter crash loop, no autologin. Fix: `avola-live-login.service` writes
+  `/etc/sddm.conf` after livesys (autologin + `kwin_wayland` greeter).
+- **udev never settled** in the VM: udftools' `80-pktsetup.rules` ran `pktsetup` on the virtual CD
+  drive again and again, and Anaconda waited 5 min at every `udevadm settle`. Off in the live
+  system. **[open]** check whether it loops on installed machines with a real DVD drive.
+- **Unattended Anaconda (VM test):** Fedora 45 reads `--kickstart` only *without* `--liveinst`, and
+  `--liveinst` needs the user's session bus (screensaver inhibit). Only one Anaconda may run
+  (`/run/user/0/anaconda.pid`), and in the live session it is `/sbin/anaconda` – close the
+  auto-started one first.
+- Fedora 45 KDE's live installer is Anaconda's **web UI** (in Firefox).
+- The installed system's guest agent is SELinux-confined: `bootc status`/`systemctl` via
+  guest-exec answer "Access denied" – check the origin offline on the disk (qemu-nbd) instead.
+- The live system has no SELinux labels (processes as `kernel_t`); harmless with `enforcing=0`.
+
 ## 8. Shell-script gotchas
 
 - `set -o pipefail` + `cmd | grep -q` / `| head` → SIGPIPE, exit 141. Write to a
