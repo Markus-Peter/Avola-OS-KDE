@@ -463,8 +463,10 @@ if rpm -q plasma-welcome >/dev/null 2>&1; then
     grep -qx 'NoDisplay=true' "${W}"
     # Open it for real, without a screen: KDE's app names every page it can't load
     tour_home=$(mktemp -d)
+    # (Kinoite has dbus-broker and no dbus-run-session – build 45.20261224.1 skipped this check for that reason)
+    bus=(env); if command -v dbus-run-session >/dev/null; then bus=(dbus-run-session --); fi
     HOME=${tour_home} XDG_RUNTIME_DIR=${tour_home} QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-        timeout 20 dbus-run-session -- plasma-welcome --pages "${tour}" > /tmp/tour.log 2>&1 && rc=0 || rc=$?
+        timeout 20 "${bus[@]}" plasma-welcome --pages "${tour}" > /tmp/tour.log 2>&1 && rc=0 || rc=$?
     echo "Welcome to Avola: ${tour} (exit ${rc}; 124 = still open after 20 s, as it should be)"
     head -40 /tmp/tour.log
     if grep -q "Couldn't load page" /tmp/tour.log; then echo "::error::a page of the tour doesn't load"; exit 1; fi
