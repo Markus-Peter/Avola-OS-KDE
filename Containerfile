@@ -42,9 +42,10 @@ RUN dnf5 -y install --setopt=install_weak_deps=False git gettext python3 \
 # Bootc Image Switcher (Markus-Peter/Linux-Apps), built from the commit pinned in
 # versions.env. Compiler and Qt headers stay in this stage, not in the image.
 FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS linuxapps
-COPY build_files/versions.env build_files/linux-apps.sh /src/
+COPY build_files/versions.env build_files/linux-apps.sh build_files/plug.sh /src/
+# cargo, sqlite-devel, dbus-devel, pkgconf: PLUG's engine
 RUN dnf5 -y install --setopt=install_weak_deps=False git cmake gcc-c++ \
-        qt6-qtbase-devel qt6-qtdeclarative-devel \
+        qt6-qtbase-devel qt6-qtdeclarative-devel cargo sqlite-devel dbus-devel pkgconf-pkg-config \
     && bash /src/linux-apps.sh /out
 
 FROM quay.io/fedora-ostree-desktops/${BASE}:${FEDORA_VERSION}

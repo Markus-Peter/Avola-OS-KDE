@@ -462,21 +462,26 @@ if rpm -q plasma-welcome >/dev/null 2>&1; then
     sed -i 's/^NoDisplay=.*/NoDisplay=true/' "${W}"
     grep -qx 'NoDisplay=true' "${W}"
     # Open it for real, without a screen: KDE's app names every page it can't load
-    tour_home=$(mktemp -d)
-    # (Kinoite has dbus-broker and no dbus-run-session – build 45.20261224.1 skipped this check for that reason)
-    bus=(env); if command -v dbus-run-session >/dev/null; then bus=(dbus-run-session --); fi
-    HOME=${tour_home} XDG_RUNTIME_DIR=${tour_home} QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-        timeout 20 "${bus[@]}" plasma-welcome --pages "${tour}" > /tmp/tour.log 2>&1 && rc=0 || rc=$?
-    echo "Welcome to Avola: ${tour} (exit ${rc}; 124 = still open after 20 s, as it should be)"
-    head -40 /tmp/tour.log
-    if grep -q "Couldn't load page" /tmp/tour.log; then echo "::error::a page of the tour doesn't load"; exit 1; fi
-    [[ ${rc} -eq 124 ]] || echo "::warning::the Welcome Center didn't stay open in the build – check the tour in the VM"
-    rm -rf "${tour_home}" /tmp/tour.log
+    bash "${CTX}/build_files/tour-check.sh"
 else
     echo "::warning::no plasma-welcome in the image – no Welcome to Avola tour"
 fi
 
+# Shell handover 2026-12-25: the Caffeine timer ends after 12 hours at most; GTK apps' own window buttons
+c=$(HOME=/tmp XDG_CONFIG_HOME=/tmp/caf XDG_STATE_HOME=/tmp/caf avola-caffeine status 2>/dev/null) || true
+[[ ${c} == *off* ]] || { echo "::error::avola-caffeine status says '${c}', not off"; exit 1; }
+if HOME=/tmp XDG_CONFIG_HOME=/tmp/caf XDG_STATE_HOME=/tmp/caf avola-caffeine on 721 >/dev/null 2>&1; then
+    echo "::error::avola-caffeine takes more than 720 minutes"; exit 1
+fi
+rm -rf /tmp/caf
+grep -rlq 'Avola: tools/title-buttons.sh' /usr/share/icons/breeze-dark ||
+    echo "::warning::GTK apps keep Breeze's arrows as window buttons (title-buttons.sh found nothing)"
+
 # What went into the image
 install -d /usr/share/avola
 echo "kde-shell ${KDE_SHELL_COMMIT}" > /usr/share/avola/look-versions
+# PLUG's page for the tour is needed again in 48-plug.sh, after PLUG itself is in the image
+install -d /tmp/plug-page/tools /tmp/plug-page/share/welcome
+cp -a /tmp/kde-shell/tools/welcome-plug.sh /tmp/plug-page/tools/
+cp -a /tmp/kde-shell/share/welcome/plug /tmp/plug-page/share/welcome/
 rm -rf /tmp/kde-shell

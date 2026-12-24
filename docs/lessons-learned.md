@@ -305,6 +305,14 @@ project doc `claude/palettes-from-valhalla.md`).
   - Instead, "Welcome to Avola" in the app menu: KDE's Welcome Center with only our pages (`plasma-welcome
     --pages …`, from the shell repo's `share/welcome/`). The build opens it offscreen and fails if a page doesn't load.
 
+### PLUG in the image (2026-12-25)
+
+- `linuxapps` stage → `build_files/plug.sh` (Rust engine; crates pinned with checksums in `Cargo.lock`) into its own
+  folder; `48-plug.sh` checks it there, then copies. Any failed check = the image comes without PLUG and says so.
+- **Off by default**, never enabled by the build. **Polkit exception for PLUG only** (Markus 2026-12-24, Linux-Apps
+  CLAUDE.md): `cut`, `plug`, `status` = yes for the active session, `allow` = auth_admin. The build accepts exactly that.
+- `40-look.sh` deletes the shell's files, so it keeps PLUG's tour page in `/tmp/plug-page` for `48-plug.sh`.
+
 ## 8. Shell-script gotchas
 
 - `set -o pipefail` + `cmd | grep -q` / `| head` → SIGPIPE, exit 141. Write to a

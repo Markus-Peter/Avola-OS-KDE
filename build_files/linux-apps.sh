@@ -3,7 +3,8 @@
 # run in the Containerfile's "linuxapps" stage, so the compiler and Qt headers never end up in
 # the image. Only the installed files are copied over:
 #   bootc-image-switcher/  Bootc Image Switcher → steps/47-image-switcher.sh
-#   ptla/                  PTLA-portal ("Portal to Lovely Apps", Markus 2026-12-20) → steps/48-ptla.sh
+#   ptla/                  PTLA-portal ("Portal to Lovely Apps", Markus 2026-12-20) → steps/70-ptla.sh
+#   app-plug/              PLUG (Markus 2026-12-25) → steps/48-plug.sh; own script, not a blocker
 # Runtime needs only Qt 6 QML (Quick, Controls, Layouts), which Kinoite has.
 #   linux-apps.sh <out dir>    → <out dir>/root/usr/…, <out dir>/root/etc/…
 set -euxo pipefail
@@ -37,3 +38,10 @@ test -x "${OUT}/root/usr/libexec/ptla/backend"
 test -f "${OUT}/root/usr/share/ptla/catalogue/pages.json"
 test -f "${OUT}/root/etc/xdg/autostart/ptla-first-login.desktop"
 test -f "${OUT}/root/etc/xdg/autostart/ptla-retint.desktop"
+
+# PLUG – if it doesn't build, the image comes without it (48-plug.sh says so in the log)
+if ! bash "${HERE}/plug.sh" "${SRC}/app-plug" "${OUT}"; then
+    echo "::warning::PLUG did not build – the image is built without it"
+    rm -rf "${OUT}/plug"
+fi
+mkdir -p "${OUT}/plug"
