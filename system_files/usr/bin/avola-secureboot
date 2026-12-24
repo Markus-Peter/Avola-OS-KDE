@@ -13,7 +13,9 @@ MODS=(tuxedo_keyboard tuxedo_io)
 
 own_modules() { modinfo -F signer "${MODS[0]}" >/dev/null 2>&1; }
 is_enrolled() { local out; out=$(mokutil --test-key "${CERT}" 2>/dev/null); [[ ${out} == *"already enrolled"* ]]; }
-is_pending() { local out; out=$(mokutil --list-new 2>/dev/null); [[ ${out} == *"Avola OS"* ]]; }
+# A waiting request is readable for root only, so without root look whether it is there at all
+# (shim's variable MokNew; MOK Manager removes it) – `mokutil --list-new` always said "none"
+is_pending() { compgen -G '/sys/firmware/efi/efivars/MokNew-*' >/dev/null; }
 
 status() {
     local sb enrolled pending

@@ -16,6 +16,8 @@ test "$(git -C "${SRC}" rev-parse HEAD)" = "${KDE_SHELL_COMMIT}"
 
 bash "${SRC}/tools/i18n.sh" check
 bash "${SRC}/tools/i18n.sh" install "${OUT}/usr/share/locale"
+# "Welcome to Avola" tour: pages, pictures and translations belong together (needs gettext, so here)
+python3 "${SRC}/tests/welcome-tour-test.py"
 
 # every language that has .po files must come out with all its domains
 for lang_dir in "${SRC}"/po/*/; do

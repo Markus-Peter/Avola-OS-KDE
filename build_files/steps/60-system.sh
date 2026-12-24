@@ -431,3 +431,15 @@ rm -rf /var/log/dnf5* /var/lib/dnf /tmp/* || true
 bash -n /usr/bin/avola-secureboot
 test -x /usr/bin/avola-secureboot
 openssl x509 -inform DER -in /usr/share/avola/keys/avola-mok.der -noout -subject | grep -q 'Avola OS kernel module signing key'
+
+# virt-manager (dx): no automatic hand-over of newly plugged USB devices to a running VM
+# (Markus 2026-12-24) – the stick vanished from host and VM. A default only: the user's own
+# virt-manager setting wins; Virtual Machine → Redirect USB device still works.
+if rpm -q virt-manager >/dev/null 2>&1; then
+    printf '[org.virt-manager.virt-manager.console]\nauto-redirect=false\n' \
+        > /usr/share/glib-2.0/schemas/90_avola-virt-manager.gschema.override
+    glib-compile-schemas /usr/share/glib-2.0/schemas
+    v=$(GSETTINGS_BACKEND=memory gsettings get org.virt-manager.virt-manager.console auto-redirect)
+    echo "virt-manager auto-redirect default: ${v}"
+    [[ ${v} == false ]] || { echo "::error::virt-manager still hands new USB devices to VMs (${v})"; exit 1; }
+fi

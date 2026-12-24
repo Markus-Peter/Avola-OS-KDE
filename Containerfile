@@ -36,7 +36,7 @@ RUN dnf5 -y install --setopt=install_weak_deps=False git gettext perl python3 \
 # msgfmt (gettext) stays in this stage, only the .mo files go into the image (40-look.sh).
 FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS shelli18n
 COPY build_files/versions.env build_files/shell-i18n.sh /src/
-RUN dnf5 -y install --setopt=install_weak_deps=False git gettext \
+RUN dnf5 -y install --setopt=install_weak_deps=False git gettext python3 \
     && bash /src/shell-i18n.sh /out
 
 # Bootc Image Switcher (Markus-Peter/Linux-Apps), built from the commit pinned in

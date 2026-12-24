@@ -292,6 +292,19 @@ project doc `claude/palettes-from-valhalla.md`).
   guest-exec answer "Access denied" – check the origin offline on the disk (qemu-nbd) instead.
 - The live system has no SELinux labels (processes as `kernel_t`); harmless with `enforcing=0`.
 
+- **Markus's first hand install (VM, 2026-12-24, encrypted disk) worked.** What it showed:
+  - *"The key request didn't work"* although it had: mokutil stores the request (`MokNew`) readable for
+    root only, so `mokutil --list-new` as the live user always says "none". Check as root. The VM test
+    ran it as root and so never saw it → it now runs as `liveuser`.
+  - *"null src bitmap in grub_video_bitmap_create_scaled … Press any key"*: a GRUB theme without
+    `desktop-image` makes GRUB scale a picture that isn't there. Reproduced with grub-mkrescue + QEMU;
+    a flat 8×8 JPEG as `desktop-image` fixes it.
+  - Login pictures never loaded: SDDM's `userModel` icon is a `file://` address already.
+  - KDE's Welcome Center covered PTLA and said "Welcome to Fedora!" → its kded module is off
+    (`/etc/xdg/kded6rc`), Fedora's intro text replaced (`build_files/kde-welcome.sh`).
+  - Instead, "Welcome to Avola" in the app menu: KDE's Welcome Center with only our pages (`plasma-welcome
+    --pages …`, from the shell repo's `share/welcome/`). The build opens it offscreen and fails if a page doesn't load.
+
 ## 8. Shell-script gotchas
 
 - `set -o pipefail` + `cmd | grep -q` / `| head` → SIGPIPE, exit 141. Write to a

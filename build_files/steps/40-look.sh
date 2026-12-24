@@ -430,6 +430,50 @@ cm=$(python3 -I /usr/share/avola/colour-maker/colour_maker.py --input "${chk_hom
 python3 -I -c 'import json,sys; r=json.loads(sys.argv[1])["roles"]; assert (r["window"], r["bar"]) == ("#09090A", "#111113"), r' "${cm}"
 rm -rf "${chk_home}"
 
+# KDE's Welcome Center: not at the login any more, Avola's icon and text when opened by hand
+bash "${CTX}/build_files/kde-welcome.sh"
+
+# "Welcome to Avola" (Markus 2026-12-24): a tour of what Avola adds – our own pages and pictures from the
+# shell repo (share/welcome/, docs/welcome-tour.md there), shown by KDE's Welcome Center (--pages)
+if rpm -q plasma-welcome >/dev/null 2>&1; then
+    v=$(rpm -q --qf '%{VERSION}' plasma-welcome)
+    echo "plasma-welcome ${v}"
+    [[ $(printf '%s\n' 6.4 "${v}" | sort -V | head -n1) == 6.4 ]] || { echo "::error::the tour needs Plasma 6.4 or later"; exit 1; }
+    S=/tmp/kde-shell/share/welcome
+    P=/usr/share/plasma/plasma-welcome/extra-pages
+    I=/usr/share/avola/welcome/images
+    install -d "${P}" "${I}"
+    install -m644 "${S}"/pages/*.qml "${P}/"
+    install -m644 "${S}"/images/*.svg "${I}/"
+    install -m644 "${S}/org.avola.welcome.desktop" /usr/share/applications/org.avola.welcome.desktop
+    desktop-file-validate /usr/share/applications/org.avola.welcome.desktop
+    tour=$(sed -n 's/^Exec=plasma-welcome --pages //p' /usr/share/applications/org.avola.welcome.desktop)
+    [[ -n ${tour} ]]
+    for page in ${tour//,/ }; do
+        test -f "${P}/${page}.qml"
+        pic=$(sed -n 's|.*/usr/share/avola/welcome/images/\([a-z]*\)-".*|\1|p' "${P}/${page}.qml" | head -n1)
+        [[ -n ${pic} ]]
+        test -f "${I}/${pic}-dark.svg"
+        test -f "${I}/${pic}-light.svg"
+    done
+    # One welcome in the app menu, not two
+    W=/usr/share/applications/org.kde.plasma-welcome.desktop
+    grep -q '^NoDisplay=' "${W}" || sed -i '0,/^\[Desktop Entry\]$/s//[Desktop Entry]\nNoDisplay=true/' "${W}"
+    sed -i 's/^NoDisplay=.*/NoDisplay=true/' "${W}"
+    grep -qx 'NoDisplay=true' "${W}"
+    # Open it for real, without a screen: KDE's app names every page it can't load
+    tour_home=$(mktemp -d)
+    HOME=${tour_home} XDG_RUNTIME_DIR=${tour_home} QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+        timeout 20 dbus-run-session -- plasma-welcome --pages "${tour}" > /tmp/tour.log 2>&1 && rc=0 || rc=$?
+    echo "Welcome to Avola: ${tour} (exit ${rc}; 124 = still open after 20 s, as it should be)"
+    head -40 /tmp/tour.log
+    if grep -q "Couldn't load page" /tmp/tour.log; then echo "::error::a page of the tour doesn't load"; exit 1; fi
+    [[ ${rc} -eq 124 ]] || echo "::warning::the Welcome Center didn't stay open in the build – check the tour in the VM"
+    rm -rf "${tour_home}" /tmp/tour.log
+else
+    echo "::warning::no plasma-welcome in the image – no Welcome to Avola tour"
+fi
+
 # What went into the image
 install -d /usr/share/avola
 echo "kde-shell ${KDE_SHELL_COMMIT}" > /usr/share/avola/look-versions
