@@ -68,6 +68,14 @@ wait_agent() { # wait_agent <tries> – one try a minute; asking too early can l
     return 1
 }
 
+echo "=== 0. the ISO's boot menu"
+xorriso -osirrox on -indev "${ISO}" -extract /EFI/fedora/grub.cfg "${work}/grub.cfg" >/dev/null 2>&1 \
+    || fail "can't read /EFI/fedora/grub.cfg from the ISO"
+cat "${work}/grub.cfg"
+grep -q 'set theme=\$avola/theme.txt' "${work}/grub.cfg" || fail "the ISO's boot menu has no Avola theme"
+xorriso -osirrox on -indev "${ISO}" -ls /boot/grub2/theme 2>/dev/null | grep -q theme-sb.txt \
+    || fail "the Avola boot menu files are not on the ISO"
+
 echo "=== 1. the stick: boot menu and live desktop (Secure Boot on)"
 start live -cdrom "${ISO}"
 sleep 6; shot 1-boot-menu
@@ -79,6 +87,8 @@ live=$(guest 60 '
     echo "install image: $(test -f /usr/share/avola/install-image/index.json && echo yes || echo no)"
     echo "session: $(loginctl list-sessions --no-legend 2>/dev/null | grep -c liveuser)"
     echo "failed units: $(systemctl --failed --no-legend | wc -l)"; systemctl --failed --no-legend
+    echo "secure boot window: $(pgrep -fc "[a]vola-install-start")"
+    echo "installer branding: $(ls /usr/share/cockpit/branding/avola 2>/dev/null | tr "\n" " ")"
     echo "kernel: $(uname -r)"; free -g | sed -n 1,2p; df -h /var/tmp / | tail -2
     echo "units: sddm $(systemctl is-active sddm) livesys $(systemctl is-active livesys) livesys-late $(systemctl is-active livesys-late)"
     loginctl list-sessions --no-legend 2>/dev/null
@@ -87,6 +97,10 @@ live=$(guest 60 '
 printf '%s\n' "${live}"
 grep -qx "secure boot: SecureBoot enabled" <<< "${live}" || fail "Secure Boot is not on in the live system"
 grep -qx "install image: yes" <<< "${live}" || fail "the image copy is missing on the stick"
+grep -q "installer branding: .*installer-logo-light.svg" <<< "${live}" || fail "the installer has no Avola branding"
+if [[ ${TARGET} == *tuxedo* ]]; then
+    grep -q "^secure boot window: [1-9]" <<< "${live}" || fail "the Secure Boot key window did not open at the live login"
+fi
 echo "--- live system details"
 guest 180 '
     cat /proc/cmdline
@@ -107,10 +121,16 @@ echo "udev settles: ${settle}"
 echo "=== 2. unattended installation (the ISO's own avola-install.ks)"
 # The installer opened by itself at the live login (as it should for a person) – close it, the
 # test runs its own unattended Anaconda (only one may run: /run/user/0/anaconda.pid)
-guest 90 'pkill -TERM -f "webui-desktop|cockpit-coproc|anaconda-webui"; pkill -TERM -f "[s]bin/anaconda|[b]in/anaconda"
+guest 90 'pkill -TERM -f "[a]vola-install-start"; pkill -TERM kdialog
+          pkill -TERM -f "webui-desktop|cockpit-coproc|anaconda-webui"; pkill -TERM -f "[s]bin/anaconda|[b]in/anaconda"
           sleep 15; pkill -KILL -f "[s]bin/anaconda|[b]in/anaconda|pyanaconda.modules"; sleep 3
           rm -f /run/user/0/anaconda.pid /var/run/anaconda.pid
           echo "anaconda processes left: $(pgrep -fc "[p]yanaconda|[s]bin/anaconda|[b]in/anaconda")"' | cut -c1-200
+if [[ ${TARGET} == *tuxedo* ]]; then
+    key=$(guest 60 'echo avolatest12 | /usr/libexec/avola-install-start --enroll-password-stdin; mokutil --list-new 2>/dev/null | grep -c "Avola OS"')
+    printf '%s\n' "${key}"
+    grep -qx "Avola OS key requested" <<< "${key}" || fail "the Secure Boot key request did not work"
+fi
 ks=$(base64 -w0 < "${here}/test.ks")
 guest 60 "echo ${ks} | base64 -d > /tmp/avola-test.ks && systemd-run --unit=avola-test-install \
     --property=StandardOutput=file:/tmp/avola-test-install.log --property=StandardError=inherit \
@@ -156,11 +176,20 @@ sudo grep -qx "container-image-reference=ostree-image-signed:docker://${TARGET}"
     || fail "the installed system does not take its updates from ${TARGET} (signature-checked)"
 sudo test -e "${dep}/usr/share/avola/live" && fail "the installed system contains the live system's files"
 sudo grep -E '^(PRETTY_NAME|IMAGE_NAME)=' "${dep}/usr/lib/os-release"
+notes=$(sudo find "${mnt}" -maxdepth 8 -type d -path '*/log/avola-install' 2>/dev/null | head -1)
+[[ -n ${notes} ]] || fail "no installer notes (/var/log/avola-install) on the installed system"
+sudo ls -l "${notes}"
+sudo awk '/^\[User Interface\]/{p=1;print;next} /^\[/{p=0} p' "${notes}/anaconda.conf"
+sudo awk '/^\[User Interface\]/{p=1;next} /^\[/{p=0} p' "${notes}/anaconda.conf" | grep -q 'anaconda-screen-accounts' \
+    && fail "the installer hides the page that creates the user"
+sudo cat "${notes}/avola-post-bootentry.log" | grep -E 'Boot[0-9A-F]{4}' | cut -c1-120
+sudo grep -qE 'Boot[0-9A-F]{4}\*? Avola OS' "${notes}/avola-post-bootentry.log" || fail "the boot entry is not called Avola OS"
 unmount
 
 echo "=== 4. first boot of the installed disk (no ISO, Secure Boot on)"
 start first-boot
-sleep 20; shot 4-boot-menu
+sleep 4; shot 4-mok-manager      # TUXEDO: the key request opens MOK Manager (10 s, then the boot goes on)
+sleep 16; shot 4-boot-menu
 sleep 160; shot 5-first-boot
 if wait_agent 2; then
     guest 120 '

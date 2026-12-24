@@ -3,7 +3,7 @@ name: Installer ISO
 # The installer ISO of an Avola OS KDE image for one release channel (docs: iso/, lessons-learned §7).
 #   1. the channel's current build, signature-checked, is copied onto the ISO → installing needs no internet
 #   2. live system = that image + live boot + Anaconda (iso/Containerfile.live), never pushed
-#   3. Titanoboa (pinned commit) makes the ISO
+#   3. Titanoboa's ISO script (copy in iso/titanoboa) makes the ISO, with Avola's boot menu
 #   4. VM test with UEFI + Secure Boot: boot, unattended install, boot the installed disk
 #   5. only a tested ISO is offered (artifact); screenshots always
 # The installed system then follows <image>:<channel> on ghcr.io like `avola-channel <channel>`.
@@ -75,6 +75,16 @@ jobs:
             echo "name=${name}"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Avola artwork (Avola-OS-Themes at THEMES_COMMIT)
+        run: |
+          set -euo pipefail
+          commit=$(sed -n 's/^THEMES_COMMIT=//p' build_files/versions.env)
+          [[ ${commit} =~ ^[0-9a-f]{40}$ ]]
+          git clone -q https://github.com/Markus-Peter/Avola-OS-Themes iso/build/themes
+          git -C iso/build/themes checkout -q "${commit}"
+          ls -l iso/build/themes/dist/avola/installer
+          test -f iso/build/themes/dist/avola/installer/installer-logo-light.svg
+
       - name: Copy the image onto the ISO payload
         run: |
           set -euo pipefail
@@ -97,11 +107,21 @@ jobs:
           sudo podman image ls
           df -h /
 
+      # Titanoboa's ISO script (copy in iso/titanoboa, commit cb43b4b + Avola's boot menu), run the
+      # way its main.sh runs it
       - name: Build the ISO (Titanoboa)
         id: iso
-        uses: ublue-os/titanoboa@cb43b4bd9a015fa70dd12a92668fb8d928128416  # 2026-11-28
-        with:
-          image-ref: localhost/avola-live:latest
+        run: |
+          set -euo pipefail
+          mkdir -p iso-out
+          sudo podman run --rm -i --cap-add sys_admin --security-opt label=disable \
+            -v "${PWD}/iso/titanoboa/build_iso.sh:/src/build_iso.sh:ro" \
+            --mount type=image,source=localhost/avola-live:latest,dst=/rootfs \
+            -v "${PWD}/iso-out:/output" \
+            registry.fedoraproject.org/fedora:45 /src/build_iso.sh
+          iso=$(ls iso-out/*.iso | head -1)
+          sudo chown "$(id -u):$(id -g)" "${iso}"
+          echo "iso-dest=${iso}" >> "$GITHUB_OUTPUT"
 
       - name: Name and checksum
         id: out
@@ -122,7 +142,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf > /dev/null
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf xorriso > /dev/null
           ls -l /dev/kvm
           bash iso/test/test-iso.sh "${{ steps.out.outputs.iso }}" \
             "${REGISTRY}/${IMAGE_NAME}:${CHANNEL}" shots

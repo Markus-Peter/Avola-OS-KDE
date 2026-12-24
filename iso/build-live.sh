@@ -10,6 +10,7 @@ case ${CHANNEL} in dev|testing|stable) ;; *) echo "unknown channel ${CHANNEL}"; 
 TARGET="ghcr.io/markus-peter/${IMAGE_NAME}:${CHANNEL}"
 LABEL="Avola-OS-KDE"     # ISO volume label – must match root=live:CDLABEL= below
 LIVE=/tmp/live
+ART=/tmp/installer-art      # Avola-OS-Themes dist/avola/installer (iso.yml, THEMES_COMMIT)
 
 # Never touch the kernel: Fedora's signed kernel boots with Secure Boot (same rule as the image build)
 NOKERNEL=(--exclude=kernel --exclude=kernel-core --exclude='kernel-modules*')
@@ -19,7 +20,7 @@ mkdir -p /var/tmp /var/opt "$(realpath /root)" /etc/udev/rules.d
 # --- Packages --------------------------------------------------------------------------------
 # libblockdev plugins by name: blivet only recommends them, and without them Anaconda shows no disks
 dnf5 -y install "${NOKERNEL[@]}" \
-    dracut-live livesys-scripts anaconda-live grub2-efi-x64-cdboot qemu-guest-agent mokutil \
+    dracut-live livesys-scripts anaconda-live grub2-efi-x64-cdboot qemu-guest-agent mokutil kdialog efibootmgr \
     libblockdev-btrfs libblockdev-crypto libblockdev-dm libblockdev-fs libblockdev-loop \
     libblockdev-lvm libblockdev-mdraid libblockdev-nvme libblockdev-part libblockdev-swap
 
@@ -99,14 +100,59 @@ printf '%%include /usr/share/avola/installer/avola-install.ks\n' > /usr/share/an
 cat /usr/share/avola/installer/avola-install.ks
 grep -q "ostree-image-signed:docker://${TARGET}" /usr/share/avola/installer/avola-install.ks
 
-# "Install Avola OS" in the app menu, and opened by itself at the live login
+# "Install Avola OS" in the app menu, and opened by itself at the live login. It starts with the
+# Secure Boot key window (TUXEDO images with Secure Boot on), then the installer.
+install -Dm755 "${LIVE}/avola-install-start" /usr/libexec/avola-install-start
+bash -n /usr/libexec/avola-install-start
+command -v kdialog
 DESK=/usr/share/applications/liveinst.desktop
 test -f "${DESK}"
 sed -i -e 's/^Name=.*/Name=Install Avola OS/' -e '/^Name\[/d' \
        -e 's/^GenericName=.*/GenericName=Installer/' -e '/^GenericName\[/d' \
-       -e 's/^Comment=.*/Comment=Install Avola OS on this computer/' -e '/^Comment\[/d' "${DESK}"
+       -e 's/^Comment=.*/Comment=Install Avola OS on this computer/' -e '/^Comment\[/d' \
+       -e 's|^Exec=.*|Exec=/usr/libexec/avola-install-start|' -e '/^TryExec=/d' \
+       -e 's/^Icon=.*/Icon=avola-installer/' "${DESK}"
 install -Dm644 "${DESK}" /etc/xdg/autostart/avola-install.desktop
 grep -qx 'Name=Install Avola OS' /etc/xdg/autostart/avola-install.desktop
+grep -qx 'Exec=/usr/libexec/avola-install-start' /etc/xdg/autostart/avola-install.desktop
+grep -qx 'Icon=avola-installer' "${DESK}"
+
+# --- Avola's look in the installer ---------------------------------------------------------------
+# Icons: Avola's installer and Secure Boot key icons; Fedora's installer icon files get Avola's
+# picture too, because the installer window asks for that name itself.
+H=/usr/share/icons/hicolor
+for d in "${ART}"/hicolor/*/apps; do
+    size=$(basename "$(dirname "${d}")")
+    install -Dm644 "${d}/avola-installer.png" "${H}/${size}/apps/avola-installer.png"
+    install -Dm644 "${d}/avola-secureboot-key.png" "${H}/${size}/apps/avola-secureboot-key.png"
+done
+install -Dm644 "${ART}/avola-installer.svg" "${H}/scalable/apps/avola-installer.svg"
+install -Dm644 "${ART}/avola-secureboot-key.svg" "${H}/scalable/apps/avola-secureboot-key.svg"
+install -Dm644 "${ART}/avola-installer-symbolic.svg" "${H}/symbolic/apps/avola-installer-symbolic.svg"
+while IFS= read -r f; do
+    case ${f} in
+        *-symbolic.svg) cp "${ART}/avola-installer-symbolic.svg" "${f}" ;;
+        *.svg)          cp "${ART}/avola-installer.svg" "${f}" ;;
+        *.png)          size=$(basename "$(dirname "$(dirname "${f}")")")
+                        src="${ART}/hicolor/${size}/apps/avola-installer.png"
+                        [[ -f ${src} ]] || src="${ART}/hicolor/256x256/apps/avola-installer.png"
+                        cp "${src}" "${f}" ;;
+    esac
+    echo "Avola's icon now in ${f}"
+done < <(find "${H}" -name 'org.fedoraproject.AnacondaInstaller*' -type f)
+gtk-update-icon-cache -q -f "${H}" 2>/dev/null || true
+
+# Installer window (Anaconda's web UI runs in cockpit): header logo, favicon and button colours come
+# from cockpit's branding folder, which cockpit picks by os-release ID → /usr/share/cockpit/branding/avola
+B=/usr/share/cockpit/branding/avola
+test -d /usr/share/cockpit/branding
+install -d "${B}"
+install -m644 "${ART}/installer-logo-light.svg" "${ART}/installer-logo-dark.svg" "${B}/"
+install -m644 "${ART}/installer-favicon-32.png" "${B}/favicon.ico"
+install -m644 "${ART}/installer-favicon.svg" "${B}/favicon.svg"
+install -m644 "${ART}/hicolor/256x256/apps/avola-installer.png" "${B}/apple-touch-icon.png"
+install -m644 "${LIVE}/cockpit-branding.css" "${B}/branding.css"
+ls -l "${B}"
 
 # --- Live initramfs ----------------------------------------------------------------------------
 mapfile -t KVERS < <(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n')
@@ -150,6 +196,22 @@ for f in BOOT/BOOTX64.EFI BOOT/grubx64.efi fedora/shimx64.efi fedora/grubx64.efi
 done
 
 # --- Boot menu of the stick -------------------------------------------------------------------
+# Avola's own boot menu (the installed system's, Markus 2026-12-24): theme files + fonts on the ISO
+# in /boot/grub2/theme; the Secure Boot version uses GRUB's built-in font at 1024x768, because
+# signed GRUB refuses unsigned font files (lessons-learned §6).
+T=/usr/lib/bootc-image-builder/grub-theme
+GF=/usr/share/avola/grub/fonts
+rm -rf "${T}"
+install -d "${T}"
+cp -a /usr/share/grub/themes/avola/. "${T}/"
+cp -a "${GF}"/avola-regular-30.pf2 "${GF}"/avola-bold-30.pf2 "${GF}"/avola-regular-20.pf2 "${T}/"
+test -f "${T}/theme.txt"
+test -f "${T}/theme-sb.txt"
+BG=$(sed -nE 's/^desktop-color: *"#([0-9A-Fa-f]{6})".*/\1/p' "${T}/theme.txt" | tr 'A-F' 'a-f')
+[[ ${BG} =~ ^[0-9a-f]{6}$ ]] || BG=0e0f13
+sed "s/@BG@/${BG}/" "${LIVE}/grub-theme.cfg" > "${T}/theme.cfg"
+if grep -n '\.png' "${T}/theme.txt" "${T}/theme-sb.txt"; then echo "the boot menu uses a PNG – signed GRUB can't read it"; exit 1; fi
+ls -l "${T}"
 mkdir -p /usr/lib/bootc-image-builder
 cat > /usr/lib/bootc-image-builder/iso.yaml <<EOF
 label: "${LABEL}"

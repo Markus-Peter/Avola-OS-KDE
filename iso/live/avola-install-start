@@ -1,0 +1,77 @@
+#!/usr/bin/bash
+# Avola OS live system: "Install Avola OS" (app menu + autostart at the live login).
+# On a TUXEDO image with Secure Boot on, it first asks for a one-time Secure Boot key password and
+# requests the enrollment of Avola's driver key (mokutil --import). The request is kept in the
+# computer's firmware, so after installing, the first restart opens MOK Manager (blue screen) to
+# confirm it with that password. Then it starts the installer.
+#   avola-install-start                          the window (live user)
+#   avola-install-start --enroll-password-stdin  request the key with the password from stdin (root; VM test)
+set -uo pipefail
+
+CERT=/usr/share/avola/keys/avola-mok.der
+TITLE="Install Avola OS"
+ICON=avola-secureboot-key
+
+as_root() { if [[ ${EUID} -eq 0 ]]; then "$@"; else sudo -n "$@" 2>/dev/null || pkexec "$@"; fi; }
+requested() { local out; out=$(mokutil --list-new 2>/dev/null); [[ ${out} == *"Avola OS"* ]]; }
+needs_key() {
+    local out
+    [[ -f ${CERT} ]] || return 1
+    grep -qx 'HARDWARE=tuxedo' /usr/share/avola/spin.env 2>/dev/null || return 1   # only images with own drivers
+    out=$(mokutil --sb-state 2>&1); [[ ${out} == *"SecureBoot enabled"* ]] || return 1
+    out=$(mokutil --test-key "${CERT}" 2>&1); [[ ${out} == *"already enrolled"* ]] && return 1
+    requested && return 1
+    return 0
+}
+# MOK Manager has a US keyboard layout: letters that sit in the same place on German and US
+# keyboards (no y, z), digits, 6–16 characters
+valid() { [[ $1 =~ ^[A-Xa-x0-9]{6,16}$ ]]; }
+request() { # request <password>
+    printf '%s\n%s\n' "$1" "$1" | as_root mokutil --import "${CERT}" >/dev/null 2>&1
+    requested
+}
+
+if [[ ${1:-} == --enroll-password-stdin ]]; then
+    IFS= read -r pw
+    valid "${pw}" || { echo "password: letters a-x, digits, 6-16 characters" >&2; exit 2; }
+    request "${pw}" && { echo "Avola OS key requested"; exit 0; }
+    echo "the key request failed" >&2; exit 1
+fi
+
+if needs_key; then
+    kdialog --title "${TITLE}" --icon "${ICON}" --yes-label "Set a key password" --no-label "Skip" \
+        --warningyesno "<b>Secure Boot is on.</b><br><br>
+Avola's TUXEDO drivers (keyboard light, fans, TUXEDO Control Center) are signed with Avola's own
+key, which this computer doesn't know yet. Choose a one-time key password now.<br><br>
+<b>After the installation, at the first restart, a blue screen appears</b> (MOK Manager). Press a key
+within 10 seconds, then: <b>Enroll MOK → Continue → Yes → type this password → Reboot</b>.<br><br>
+<b>The blue screen uses a US keyboard:</b> use only the letters a–x (no y, no z) and digits,
+6 to 16 characters, no symbols.<br><br>
+<i>Skip</i> installs without the key; you can do it later with <tt>avola-secureboot enroll</tt>."
+    if [[ $? -eq 0 ]]; then
+        while true; do
+            pw=$(kdialog --title "${TITLE}" --icon "${ICON}" \
+                --password "Secure Boot key password (letters a–x and digits, 6–16 characters):") || break
+            if ! valid "${pw}"; then
+                kdialog --title "${TITLE}" --icon "${ICON}" --sorry "Use only the letters a–x (no y, no z) and digits, 6 to 16 characters – the blue screen has a US keyboard."
+                continue
+            fi
+            pw2=$(kdialog --title "${TITLE}" --icon "${ICON}" --password "Type the key password again:") || break
+            if [[ ${pw} != "${pw2}" ]]; then
+                kdialog --title "${TITLE}" --icon "${ICON}" --sorry "The two passwords are not the same. Try again."
+                continue
+            fi
+            if request "${pw}"; then
+                kdialog --title "${TITLE}" --icon "${ICON}" --msgbox "Key password set.<br><br>
+After the installation, at the first restart: <b>press a key on the blue screen</b>, then
+Enroll MOK → Continue → Yes → <b>your key password</b> → Reboot."
+            else
+                kdialog --title "${TITLE}" --icon "${ICON}" --error "The key request didn't work. The installation goes on; afterwards run <tt>avola-secureboot enroll</tt>."
+            fi
+            break
+        done
+    fi
+    unset pw pw2
+fi
+
+exec liveinst

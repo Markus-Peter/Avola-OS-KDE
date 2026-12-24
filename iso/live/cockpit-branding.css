@@ -1,0 +1,38 @@
+/* Avola OS – the installer window (Anaconda's web UI in cockpit). Live ISO only (iso/build-live.sh).
+   Logos: Avola-OS-Themes dist/avola/installer. Colours: Avola's gold. */
+
+#badge {
+    inline-size: 225px;
+    block-size: 80px;
+    background-image: url("installer-logo-dark.svg");
+    background-size: contain;
+    background-repeat: no-repeat;
+}
+
+#brand::before {
+    content: "${NAME} <b>${VARIANT}</b>";
+}
+
+.anaconda {
+    --brand-default-light: #e6c15a;
+    --brand-default: #8a6a12;   /* darker than the logo gold, so white button text stays readable */
+    --brand-default-dark: #6b520c;
+
+    .logo {
+        background-image: url("installer-logo-light.svg");
+    }
+}
+
+.pf-v6-theme-dark .anaconda .logo {
+    background-image: url("installer-logo-dark.svg");
+}
+
+:not(.pf-v6-theme-dark) .anaconda {
+    --pf-t--global--color--brand--default: var(--brand-default);
+    --pf-t--global--color--brand--hover: var(--brand-default-dark);
+}
+
+.pf-v6-theme-dark .anaconda {
+    --pf-t--global--color--brand--default: var(--brand-default-light);
+    --pf-t--global--color--brand--hover: var(--brand-default);
+}
