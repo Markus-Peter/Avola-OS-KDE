@@ -1,0 +1,4 @@
+# Live system only (iso/build-live.sh): no screen lock (the live user has no password).
+[Daemon]
+Autolock=false
+LockOnResume=false

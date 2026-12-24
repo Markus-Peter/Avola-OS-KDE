@@ -36,3 +36,31 @@
     --pf-t--global--color--brand--default: var(--brand-default-light);
     --pf-t--global--color--brand--hover: var(--brand-default);
 }
+
+/* Header: Avola's dark background with the light logo and light text in both modes. It took the button
+   colour before, so logo and title were white on bright gold (Markus's ISO test, 2026-12-24). */
+#anaconda-header-bar {
+    background: #0e0f13 !important;
+    border-block-end: 2px solid #e6c15a;
+}
+
+#anaconda-header-bar,
+#anaconda-header-bar h1,
+#anaconda-header-bar button,
+#anaconda-header-bar .pf-v6-c-button__icon {
+    color: #e9e9ec !important;
+}
+
+#anaconda-header-bar .logo {
+    background-image: url("installer-logo-dark.svg") !important;
+}
+
+/* Dark mode: dark text on the bright gold buttons */
+.pf-v6-theme-dark .anaconda .pf-v6-c-button.pf-m-primary {
+    color: #17181b;
+}
+
+/* "Send us feedback" on the last page is a QR code and link to Fedora's forum, not Avola's */
+.feedback-section {
+    display: none !important;
+}

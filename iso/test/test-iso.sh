@@ -88,6 +88,7 @@ live=$(guest 60 '
     echo "session: $(loginctl list-sessions --no-legend 2>/dev/null | grep -c liveuser)"
     echo "failed units: $(systemctl --failed --no-legend | wc -l)"; systemctl --failed --no-legend
     echo "secure boot window: $(pgrep -fc "[a]vola-install-start")"
+    echo "kde welcome center: $(pgrep -fc "[p]lasma-welcome")"
     echo "installer branding: $(ls /usr/share/cockpit/branding/avola 2>/dev/null | tr "\n" " ")"
     echo "kernel: $(uname -r)"; free -g | sed -n 1,2p; df -h /var/tmp / | tail -2
     echo "units: sddm $(systemctl is-active sddm) livesys $(systemctl is-active livesys) livesys-late $(systemctl is-active livesys-late)"
@@ -97,9 +98,10 @@ live=$(guest 60 '
 printf '%s\n' "${live}"
 grep -qx "secure boot: SecureBoot enabled" <<< "${live}" || fail "Secure Boot is not on in the live system"
 grep -qx "install image: yes" <<< "${live}" || fail "the image copy is missing on the stick"
+grep -qx "kde welcome center: 0" <<< "${live}" || fail "KDE's Welcome Center still opens in the live system"
 grep -q "installer branding: .*installer-logo-light.svg" <<< "${live}" || fail "the installer has no Avola branding"
 if [[ ${TARGET} == *tuxedo* ]]; then
-    grep -q "^secure boot window: [1-9]" <<< "${live}" || fail "the Secure Boot key window did not open at the live login"
+    grep -q "^secure boot window: [1-9]" <<< "${live}" || fail "Avola's welcome window did not open at the live login"
 fi
 echo "--- live system details"
 guest 180 '
@@ -114,6 +116,15 @@ guest 180 '
     for f in /var/lib/sddm/.local/share/sddm/*.log; do [ -f "$f" ] && { echo "### $f"; tail -30 "$f"; }; done
     echo "--- warnings"; journalctl -b -p warning --no-pager | grep -v pam_unix | tail -40' | cut -c1-260
 grep -q "^session: [1-9]" <<< "${live}" || echo "::warning::the live user is not logged in (see 2-live-desktop)"
+# The Welcome to Avola tour in a real session (its own screenshot; errors in the log)
+guest 60 'E=$(sed -n "s/^Exec=//p" /usr/share/applications/org.avola.welcome.desktop | head -1); [ -n "$E" ] || { echo "no tour in this image"; exit 0; }
+    (runuser -u liveuser -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus QT_FORCE_STDERR_LOGGING=1 \
+        timeout 25 $E > /tmp/tour.log 2>&1 &) ; sleep 14; echo "welcome tour open: $(pgrep -fc "[p]lasma-welcome --pages")"' | tee "${work}/tour-open.txt"
+grep -qE 'no tour|tour open: [1-9]' "${work}/tour-open.txt" || echo "::warning::the Welcome to Avola tour didn't stay open (see 2-welcome-tour)"
+shot 2-welcome-tour
+tour=$(guest 60 'sleep 12; cat /tmp/tour.log 2>/dev/null' | cut -c1-240)
+printf '%s\n' "${tour}" | tail -15
+grep -q "Couldn't load page" <<< "${tour}" && fail "a page of the Welcome to Avola tour doesn't load"
 settle=$(guest 60 'udevadm settle --timeout=40 && echo yes || echo no')
 echo "udev settles: ${settle}"
 [[ ${settle} == yes ]] || fail "udev never settles in the live system – Anaconda waits 5 minutes at each step"
@@ -127,7 +138,8 @@ guest 90 'pkill -TERM -f "[a]vola-install-start"; pkill -TERM kdialog
           rm -f /run/user/0/anaconda.pid /var/run/anaconda.pid
           echo "anaconda processes left: $(pgrep -fc "[p]yanaconda|[s]bin/anaconda|[b]in/anaconda")"' | cut -c1-200
 if [[ ${TARGET} == *tuxedo* ]]; then
-    key=$(guest 60 'echo avolatest12 | /usr/libexec/avola-install-start --enroll-password-stdin; mokutil --list-new 2>/dev/null | grep -c "Avola OS"')
+    # as the live user, like the window does (as root it hid the 2026-12-24 bug)
+    key=$(guest 60 'echo avolatest12 | runuser -u liveuser -- /usr/libexec/avola-install-start --request-password-stdin 2>&1; mokutil --list-new 2>/dev/null | grep -c "Avola OS"')
     printf '%s\n' "${key}"
     grep -qx "Avola OS key requested" <<< "${key}" || fail "the Secure Boot key request did not work"
 fi
@@ -176,6 +188,12 @@ sudo grep -qx "container-image-reference=ostree-image-signed:docker://${TARGET}"
     || fail "the installed system does not take its updates from ${TARGET} (signature-checked)"
 sudo test -e "${dep}/usr/share/avola/live" && fail "the installed system contains the live system's files"
 sudo grep -E '^(PRETTY_NAME|IMAGE_NAME)=' "${dep}/usr/lib/os-release"
+t=$(sudo readlink "${dep}/etc/systemd/system/default.target" 2>/dev/null || sudo readlink "${dep}/usr/lib/systemd/system/default.target")
+echo "default target: ${t}"
+[[ ${t} == *graphical.target ]] || fail "the installed system starts at a text login (default target ${t})"
+dm=$(sudo readlink "${dep}/etc/systemd/system/display-manager.service" 2>/dev/null)
+echo "display manager: ${dm}"
+[[ ${dm} == *sddm.service ]] || fail "no display manager (sddm) on the installed system"
 notes=$(sudo find "${mnt}" -maxdepth 8 -type d -path '*/log/avola-install' 2>/dev/null | head -1)
 [[ -n ${notes} ]] || fail "no installer notes (/var/log/avola-install) on the installed system"
 sudo ls -l "${notes}"
@@ -203,6 +221,30 @@ else
     echo "(the installed system has no guest agent – checked by the screenshot 5-first-boot only)"
 fi
 sleep 30; shot 6-login-screen
+# Power button, then read that boot's journal from the disk (the installed system's guest agent is
+# SELinux-confined): the login screen must have started
+python3 -I "${here}/qmp.py" "${work}/qmp.sock" powerdown >/dev/null 2>&1
+for _ in $(seq 1 24); do running || break; sleep 5; done
 stop
 ls -l "${SHOTS}"
+sudo qemu-nbd -r -c /dev/nbd0 "${work}/disk.qcow2" || fail "qemu-nbd (journal)"
+sleep 2
+sudo mount -o ro,subvolid=5 "${part}" "${mnt}" || fail "can't mount ${part} (journal)"
+jd=$(sudo find "${mnt}" -maxdepth 9 -type f -name 'system.journal' -path '*/log/journal/*' 2>/dev/null | head -1)
+if [[ -n ${jd} ]]; then
+    jd=$(dirname "${jd}")
+    sudo journalctl -D "${jd}" --no-pager -o short-monotonic -u sddm -u display-manager 2>&1 | tail -15
+    echo "--- failed units / errors of the first boot"
+    sudo journalctl -D "${jd}" --no-pager -p err 2>&1 | grep -v -E 'AVC|audit' | tail -20
+    if sudo journalctl -D "${jd}" --no-pager 2>/dev/null | grep -q 'Started sddm.service'; then
+        echo "login screen: started"
+    elif sudo journalctl -D "${jd}" --no-pager >/dev/null 2>&1; then
+        unmount; fail "the login screen (sddm) did not start on the installed system"
+    else
+        echo "::warning::this runner's journalctl can't read Fedora's journal – login screen not checked"
+    fi
+else
+    echo "::warning::no journal on the installed disk – login screen not checked"
+fi
+unmount
 echo "ISO-TEST: ok"

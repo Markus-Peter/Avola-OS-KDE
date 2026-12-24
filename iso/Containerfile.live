@@ -12,8 +12,10 @@ ARG IMAGE_NAME
 ARG CHANNEL
 COPY iso/live/ /tmp/live/
 COPY iso/build/themes/dist/avola/installer/ /tmp/installer-art/
+COPY iso/build/themes/dist/avola/grub/avola/ /tmp/grub-avola/
 COPY iso/build-live.sh /tmp/build-live.sh
-RUN IMAGE_NAME="${IMAGE_NAME}" CHANNEL="${CHANNEL}" bash /tmp/build-live.sh && rm -rf /tmp/build-live.sh /tmp/live /tmp/installer-art
+COPY build_files/kde-welcome.sh /tmp/avola-kde-welcome.sh
+RUN IMAGE_NAME="${IMAGE_NAME}" CHANNEL="${CHANNEL}" bash /tmp/build-live.sh && rm -rf /tmp/build-live.sh /tmp/avola-kde-welcome.sh /tmp/live /tmp/installer-art /tmp/grub-avola
 
 # Last, so a fix in build-live.sh doesn't copy the 4 GB again in a local build
 COPY iso/build/payload/ /usr/share/avola/install-image/

@@ -4,6 +4,10 @@
 # The image copy on the stick – no internet needed while installing
 ostreecontainer --url=/usr/share/avola/install-image --transport=oci --no-signature-verification
 
+# Start the graphical login. Anaconda sets multi-user.target (text login) on its own when it runs
+# in text mode – the VM test does (ISO run 7: "avola login:" on tty1) – so say it explicitly.
+xconfig --startxonboot
+
 # bootupd won't install into an EFI partition that already has EFI/fedora (titanoboa's Bazzite example)
 %pre-install --erroronfail --log=/tmp/avola-pre-install.log
 rm -rf /mnt/sysroot/boot/efi/EFI/fedora
@@ -52,4 +56,12 @@ cp /tmp/avola-*.log /run/anaconda/anaconda.conf "$d"/ 2>/dev/null
 cp /tmp/anaconda.log /tmp/storage.log /tmp/program.log /tmp/packaging.log "$d"/ 2>/dev/null
 chmod -R go-rwx "$d"
 ls -l "$d"
+%end
+
+# The same in the installed system itself: the login screen is the default target
+%post --erroronfail --log=/tmp/avola-post-target.log
+set -x
+systemctl set-default graphical.target
+systemctl get-default
+systemctl is-enabled sddm.service display-manager.service || true
 %end

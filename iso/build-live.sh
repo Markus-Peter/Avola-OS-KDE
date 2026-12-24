@@ -72,6 +72,14 @@ for u in avola-user-setup.service avola-app-update.timer; do
 done
 rm -f /etc/xdg/autostart/ptla-first-login.desktop     # PTLA's welcome belongs to the installed system
 
+# The screen stays on and unlocked while someone waits for the installer (ISO run 7: the screen went
+# dark after 5 minutes). Live system only – installed systems keep KDE's energy settings.
+install -Dm644 "${LIVE}/powerdevilrc" /etc/xdg/powerdevilrc
+install -Dm644 "${LIVE}/kscreenlockerrc" /etc/xdg/kscreenlockerrc
+
+# KDE's Welcome Center stays off here too (also in the image, 40-look.sh; here for an older image)
+bash /tmp/avola-kde-welcome.sh
+
 # ostree needs a lot of room in /var/tmp while it installs; in the live system /var/tmp would
 # be on the small /run tmpfs (titanoboa example, Bazzite)
 rm -rf /var/tmp
@@ -113,8 +121,11 @@ sed -i -e 's/^Name=.*/Name=Install Avola OS/' -e '/^Name\[/d' \
        -e 's|^Exec=.*|Exec=/usr/libexec/avola-install-start|' -e '/^TryExec=/d' \
        -e 's/^Icon=.*/Icon=avola-installer/' "${DESK}"
 install -Dm644 "${DESK}" /etc/xdg/autostart/avola-install.desktop
+# At the login: Avola's own welcome (Install / Explore first) instead of KDE's Welcome Center
+sed -i 's|^Exec=.*|Exec=/usr/libexec/avola-install-start --welcome|' /etc/xdg/autostart/avola-install.desktop
 grep -qx 'Name=Install Avola OS' /etc/xdg/autostart/avola-install.desktop
-grep -qx 'Exec=/usr/libexec/avola-install-start' /etc/xdg/autostart/avola-install.desktop
+grep -qx 'Exec=/usr/libexec/avola-install-start --welcome' /etc/xdg/autostart/avola-install.desktop
+grep -qx 'Exec=/usr/libexec/avola-install-start' "${DESK}"
 grep -qx 'Icon=avola-installer' "${DESK}"
 
 # --- Avola's look in the installer ---------------------------------------------------------------
@@ -203,7 +214,8 @@ T=/usr/lib/bootc-image-builder/grub-theme
 GF=/usr/share/avola/grub/fonts
 rm -rf "${T}"
 install -d "${T}"
-cp -a /usr/share/grub/themes/avola/. "${T}/"
+# from the themes pin (iso.yml, THEMES_COMMIT), so a boot menu fix reaches the stick before the next image
+cp -a /tmp/grub-avola/. "${T}/"
 cp -a "${GF}"/avola-regular-30.pf2 "${GF}"/avola-bold-30.pf2 "${GF}"/avola-regular-20.pf2 "${T}/"
 test -f "${T}/theme.txt"
 test -f "${T}/theme-sb.txt"
