@@ -107,9 +107,10 @@ echo "udev settles: ${settle}"
 echo "=== 2. unattended installation (the ISO's own avola-install.ks)"
 # The installer opened by itself at the live login (as it should for a person) – close it, the
 # test runs its own unattended Anaconda (only one may run: /run/user/0/anaconda.pid)
-guest 90 'pgrep -af "anaconda|webui" | cut -c1-150; pkill -TERM -f "/usr/bin/anaconda"; pkill -TERM -f "webui-desktop|anaconda-webui|liveinst"
-          sleep 15; pkill -KILL -f "/usr/bin/anaconda"; sleep 2; rm -f /run/user/0/anaconda.pid /var/run/anaconda.pid
-          echo "left: $(pgrep -fc /usr/bin/anaconda)"' | cut -c1-200
+guest 90 'pkill -TERM -f "webui-desktop|cockpit-coproc|anaconda-webui"; pkill -TERM -f "[s]bin/anaconda|[b]in/anaconda"
+          sleep 15; pkill -KILL -f "[s]bin/anaconda|[b]in/anaconda|pyanaconda.modules"; sleep 3
+          rm -f /run/user/0/anaconda.pid /var/run/anaconda.pid
+          echo "anaconda processes left: $(pgrep -fc "[p]yanaconda|[s]bin/anaconda|[b]in/anaconda")"' | cut -c1-200
 ks=$(base64 -w0 < "${here}/test.ks")
 guest 60 "echo ${ks} | base64 -d > /tmp/avola-test.ks && systemd-run --unit=avola-test-install \
     --property=StandardOutput=file:/tmp/avola-test-install.log --property=StandardError=inherit \

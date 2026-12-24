@@ -145,6 +145,17 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      # For trying by hand while the VM test is still being worked on – clearly marked
+      - name: Upload the untested ISO
+        if: failure() && steps.out.outputs.iso != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.image.outputs.name }}-iso-UNTESTED
+          path: output/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Summary
         if: always()
         run: |
