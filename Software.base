@@ -15,12 +15,12 @@ views:
       - property: file.name
         direction: ASC
   - type: table
-    name: tuxedo-mini
+    name: amd
     filters:
       and:
         - edition == "mini"
         - or:
-            - hardware.contains("tuxedo")
+            - hardware.contains("amd")
             - hardware.contains("all")
     order:
       - file.name

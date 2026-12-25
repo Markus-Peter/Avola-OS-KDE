@@ -39,7 +39,7 @@ jobs:
       - name: Look inside the image
         run: |
           set -uo pipefail
-          img=ghcr.io/markus-peter/avola-os-kde-tuxedo-mini:${{ inputs.tag }}
+          img=ghcr.io/markus-peter/avola-os-kde-amd:${{ inputs.tag }}
           podman pull -q "$img" >/dev/null
           podman run --rm -v /tmp/os:/os:z "$img" bash -c '
             echo "== packages"; rpm -q firewalld firewall-config plasma-firewall plasma-firewall-firewalld nftables iptables-nft fedora-release-common fedora-release-kinoite fedora-release-identity-kinoite 2>&1

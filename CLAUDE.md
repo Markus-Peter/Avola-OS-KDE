@@ -64,8 +64,8 @@ small changes queued to ride along with the next build.
 
 Editions: `mini` ⊂ `standard` ⊂ `dx` – an app note's `edition` is the lowest
 edition that includes it. Hardware: `amd`, `nvidia`, `rog`, `tuxedo`, or `all`.
-Spins now: `avola-os-kde-tuxedo-dx` (main one) and `avola-os-kde-tuxedo-mini`
-(to be dropped once dx is mature); `standard` skipped. Until 2026-12-18 they were
+Spins now: `avola-os-kde-tuxedo-dx` (main one) and `avola-os-kde-amd` – the small one (mini apps, no TUXEDO
+parts; keeps its name). `avola-os-kde-tuxedo-mini` was dropped 2026-12-25 (Markus); `standard` skipped. Until 2026-12-18 they were
 `gladsheim-tuxedo-*`; 60-system.sh gives every image signature rules for both
 names (remove once all machines have switched and the old packages are gone).
 An rpm note may list several packages: `id: [a, b, c]`.

@@ -7,8 +7,8 @@ This repo builds **Avola OS KDE** (called Gladsheim until 2026-12-19): **Fedora 
 
 | Spin | Image | Status |
 |---|---|---|
-| TUXEDO dx | `ghcr.io/markus-peter/avola-os-kde-tuxedo-dx` | main spin; will replace mini once mature |
-| TUXEDO mini | `ghcr.io/markus-peter/avola-os-kde-tuxedo-mini` | first spin |
+| TUXEDO dx | `ghcr.io/markus-peter/avola-os-kde-tuxedo-dx` | main spin |
+| AMD (the small edition) | `ghcr.io/markus-peter/avola-os-kde-amd` | mini apps, no TUXEDO parts |
 
 Until 2026-12-18 the images were `gladsheim-tuxedo-dx` / `-mini` (no new builds there).
 Channels per image: `dev` (every build) → `testing` → `stable` (promote.yml).
