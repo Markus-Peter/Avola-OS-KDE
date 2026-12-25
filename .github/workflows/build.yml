@@ -20,7 +20,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A push replaces a running build; the daily one waits (25 Dec 2026: it came 7 h late and cancelled a build)
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 jobs:
   # Seconds: are the app and spin notes valid? Which images do we build?
@@ -156,6 +157,13 @@ jobs:
         run: |
           umask 077; printf '%s' "${GH_TOKEN}" > "${RUNNER_TEMP}/gh_token"
           printf '%s\n' "${MOK_PRIVATE_KEY}" > "${RUNNER_TEMP}/mok_key"
+          # The big base image first, with retries: one dropped connection ended a whole build (25 Dec 2026)
+          base="quay.io/fedora-ostree-desktops/${{ matrix.base }}:${{ matrix.fedora }}"
+          for try in 1 2 3 4 5; do
+            sudo podman pull -q "${base}" && break
+            [[ ${try} -lt 5 ]] || { echo "::error::could not download ${base}"; exit 1; }
+            echo "download of the base failed (try ${try}), again in 30 s"; sleep 30
+          done
           sudo podman build --pull=newer \
             --secret "id=GITHUB_TOKEN,src=${RUNNER_TEMP}/gh_token" \
             --secret "id=MOK_KEY,src=${RUNNER_TEMP}/mok_key" \
