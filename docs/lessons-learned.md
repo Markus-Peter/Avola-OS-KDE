@@ -301,7 +301,7 @@ project doc `claude/palettes-from-valhalla.md`).
     a flat 8×8 JPEG as `desktop-image` fixes it.
   - Login pictures never loaded: SDDM's `userModel` icon is a `file://` address already.
   - KDE's Welcome Center covered PTLA and said "Welcome to Fedora!" → its kded module is off
-    (`/etc/xdg/kded6rc`), Fedora's intro text replaced (`build_files/kde-welcome.sh`).
+    (`/etc/xdg/kded5rc` – kded6 still reads that name; `kded6rc` does nothing, found by the ISO test 2026-12-25), Fedora's intro text replaced (`build_files/kde-welcome.sh`).
   - Instead, "Welcome to Avola" in the app menu: KDE's Welcome Center with only our pages (`plasma-welcome
     --pages …`, from the shell repo's `share/welcome/`). The build opens it offscreen and fails if a page doesn't load.
 

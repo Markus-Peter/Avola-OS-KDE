@@ -9,7 +9,7 @@ log=$(mktemp)
 # (Kinoite has dbus-broker and no dbus-run-session – build 45.20261224.1 skipped this check for that reason)
 bus=(env); if command -v dbus-run-session >/dev/null; then bus=(dbus-run-session --); fi
 rc=0
-HOME=${home} XDG_RUNTIME_DIR=${home} QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+HOME=${home} XDG_RUNTIME_DIR=${home} QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
     timeout 20 "${bus[@]}" plasma-welcome --pages "${tour}" > "${log}" 2>&1 || rc=$?
 echo "Welcome to Avola: ${tour} (exit ${rc}; 124 = still open after 20 s, as it should be)"
 sed -n 1,40p "${log}"
