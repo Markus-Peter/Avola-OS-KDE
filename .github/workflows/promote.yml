@@ -59,6 +59,7 @@ jobs:
           TO: ${{ inputs.to }}
         run: |
           set -euo pipefail
+          FROM=$(tr -d '[:space:]' <<< "${FROM}")     # a copied tag can bring an invisible tab along (25 Dec 2026)
           if [[ ${FROM} == sha256:* ]]; then ref="${IMAGE}@${FROM}"; else ref="${IMAGE}:${FROM}"; fi
           digest=$(skopeo inspect --format '{{.Digest}}' "docker://${ref}")
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
