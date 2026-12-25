@@ -87,8 +87,9 @@ live=$(guest 60 '
     echo "install image: $(test -f /usr/share/avola/install-image/index.json && echo yes || echo no)"
     echo "session: $(loginctl list-sessions --no-legend 2>/dev/null | grep -c liveuser)"
     echo "failed units: $(systemctl --failed --no-legend | wc -l)"; systemctl --failed --no-legend
-    echo "secure boot window: $(pgrep -fc "[a]vola-install-start")"
-    echo "kde welcome center: $(pgrep -fc "[p]lasma-welcome")"
+    echo "start window: $(pgrep -fc "[p]lasma-welcome --pages 00-Install")"
+    echo "kde welcome center: $(pgrep -fa "[p]lasma-welcome" | grep -vc -- "--pages 00-Install")"
+    echo "alert sounds: $(kreadconfig6 --file /etc/xdg/kdeglobals --group Sounds --key Enable)"
     echo "installer branding: $(ls /usr/share/cockpit/branding/avola 2>/dev/null | tr "\n" " ")"
     echo "kernel: $(uname -r)"; free -g | sed -n 1,2p; df -h /var/tmp / | tail -2
     echo "units: sddm $(systemctl is-active sddm) livesys $(systemctl is-active livesys) livesys-late $(systemctl is-active livesys-late)"
@@ -100,9 +101,8 @@ grep -qx "secure boot: SecureBoot enabled" <<< "${live}" || fail "Secure Boot is
 grep -qx "install image: yes" <<< "${live}" || fail "the image copy is missing on the stick"
 grep -qx "kde welcome center: 0" <<< "${live}" || fail "KDE's Welcome Center still opens in the live system"
 grep -q "installer branding: .*installer-logo-light.svg" <<< "${live}" || fail "the installer has no Avola branding"
-if [[ ${TARGET} == *tuxedo* ]]; then
-    grep -q "^secure boot window: [1-9]" <<< "${live}" || fail "Avola's welcome window did not open at the live login"
-fi
+grep -q "^start window: [1-9]" <<< "${live}" || fail "Avola's start window did not open at the live login"
+grep -qx "alert sounds: false" <<< "${live}" || fail "the alert sounds are still on in the live system"
 echo "--- live system details"
 guest 180 '
     cat /proc/cmdline
@@ -116,18 +116,10 @@ guest 180 '
     for f in /var/lib/sddm/.local/share/sddm/*.log; do [ -f "$f" ] && { echo "### $f"; tail -30 "$f"; }; done
     echo "--- warnings"; journalctl -b -p warning --no-pager | grep -v pam_unix | tail -40' | cut -c1-260
 grep -q "^session: [1-9]" <<< "${live}" || echo "::warning::the live user is not logged in (see 2-live-desktop)"
-# The Welcome to Avola tour in a real session (its own screenshot; errors in the log)
-# (as a unit of the live user's own systemd, like KDE starts apps: it has the desktop's address, and polkit
-# counts it to the session at the screen – with runuser alone neither works, ISO run 9)
-guest 60 'E=$(sed -n "s/^Exec=//p" /usr/share/applications/org.avola.welcome.desktop | head -1); [ -n "$E" ] || { echo "no tour in this image"; exit 0; }
-    runuser -u liveuser -- env XDG_RUNTIME_DIR=/run/user/1000 systemd-run --user --quiet --collect --unit=avola-tour \
-        --setenv=QT_FORCE_STDERR_LOGGING=1 /usr/bin/timeout 25 $E
-    sleep 14; echo "welcome tour open: $(pgrep -fc "[p]lasma-welcome --pages")"' | tee "${work}/tour-open.txt"
-grep -qE 'no tour|tour open: [1-9]' "${work}/tour-open.txt" || echo "::warning::the Welcome to Avola tour didn't stay open (see 2-welcome-tour)"
-shot 2-welcome-tour
-tour=$(guest 60 'sleep 12; journalctl -b --no-pager -o cat _SYSTEMD_USER_UNIT=avola-tour.service 2>/dev/null' | cut -c1-240)
+# The start window is the Welcome to Avola tour (picture: 2-live-desktop); a page that doesn't load says so in the log
+tour=$(guest 60 'journalctl -b --no-pager -o cat _COMM=plasma-welcome 2>/dev/null' | cut -c1-240)
 printf '%s\n' "${tour}" | tail -15
-grep -q "Couldn't load page" <<< "${tour}" && fail "a page of the Welcome to Avola tour doesn't load"
+grep -q "Couldn't load page" <<< "${tour}" && fail "a page of the start window doesn't load"
 settle=$(guest 60 'udevadm settle --timeout=40 && echo yes || echo no')
 echo "udev settles: ${settle}"
 [[ ${settle} == yes ]] || fail "udev never settles in the live system – Anaconda waits 5 minutes at each step"
@@ -135,7 +127,7 @@ echo "udev settles: ${settle}"
 echo "=== 2. unattended installation (the ISO's own avola-install.ks)"
 # The installer opened by itself at the live login (as it should for a person) – close it, the
 # test runs its own unattended Anaconda (only one may run: /run/user/0/anaconda.pid)
-guest 90 'pkill -TERM -f "[a]vola-install-start"; pkill -TERM kdialog
+guest 90 'pkill -TERM -f "[a]vola-install-start"; pkill -TERM kdialog; pkill -TERM -f "[p]lasma-welcome --pages"
           pkill -TERM -f "webui-desktop|cockpit-coproc|anaconda-webui"; pkill -TERM -f "[s]bin/anaconda|[b]in/anaconda"
           sleep 15; pkill -KILL -f "[s]bin/anaconda|[b]in/anaconda|pyanaconda.modules"; sleep 3
           rm -f /run/user/0/anaconda.pid /var/run/anaconda.pid

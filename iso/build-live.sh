@@ -77,6 +77,12 @@ rm -f /etc/xdg/autostart/ptla-first-login.desktop     # PTLA's welcome belongs t
 install -Dm644 "${LIVE}/powerdevilrc" /etc/xdg/powerdevilrc
 install -Dm644 "${LIVE}/kscreenlockerrc" /etc/xdg/kscreenlockerrc
 
+# No alert sounds: KDE plays one with every question window, which sounds as if something went wrong (Markus
+# 2026-12-25). KDE's own switch, live system only – installed systems keep their sounds.
+kwriteconfig6 --file /etc/xdg/kdeglobals --group Sounds --key Enable false
+chmod 644 /etc/xdg/kdeglobals
+[[ $(kreadconfig6 --file /etc/xdg/kdeglobals --group Sounds --key Enable) == false ]]
+
 # KDE's Welcome Center stays off here too (also in the image, 40-look.sh; here for an older image)
 bash /tmp/avola-kde-welcome.sh
 # kded6 still reads its settings from kded5rc (KDE/kded src/kded.cpp); image 45.20261224.2 has them in
@@ -127,7 +133,13 @@ sed -i -e 's/^Name=.*/Name=Install Avola OS/' -e '/^Name\[/d' \
        -e 's|^Exec=.*|Exec=/usr/libexec/avola-install-start|' -e '/^TryExec=/d' \
        -e 's/^Icon=.*/Icon=avola-installer/' "${DESK}"
 install -Dm644 "${DESK}" /etc/xdg/autostart/avola-install.desktop
-# At the login: Avola's own welcome (Install / Explore first) instead of KDE's Welcome Center
+# At the login: the "Welcome to Avola" tour with an install page in front, instead of KDE's own welcome
+command -v plasma-welcome
+test -f /usr/share/applications/org.avola.welcome.desktop
+install -Dm644 "${LIVE}/00-Install.qml" /usr/share/plasma/plasma-welcome/extra-pages/00-Install.qml
+for t in dark light; do
+    install -Dm644 "/usr/share/avola/logo/avola-mark-${t}.svg" "/usr/share/avola/installer/start-${t}.svg"
+done
 sed -i 's|^Exec=.*|Exec=/usr/libexec/avola-install-start --welcome|' /etc/xdg/autostart/avola-install.desktop
 grep -qx 'Name=Install Avola OS' /etc/xdg/autostart/avola-install.desktop
 grep -qx 'Exec=/usr/libexec/avola-install-start --welcome' /etc/xdg/autostart/avola-install.desktop

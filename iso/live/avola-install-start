@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 # Avola OS live system: "Install Avola OS".
-#   avola-install-start --welcome                at the live login: "Install Avola OS" or "Explore first"
-#   avola-install-start                          app menu: straight to the installer
+#   avola-install-start --welcome                at the live login: the tour, first page "Install Avola OS"
+#   avola-install-start                          app menu and the button in the tour: the installer
 #   avola-install-start --request-password-stdin the key request exactly as the window makes it (VM test, live user)
 #   avola-install-start --enroll-password-stdin  the part that needs root (called by this script itself)
 # On a TUXEDO image with Secure Boot on, it asks for a one-time Secure Boot key password before the
@@ -51,6 +51,13 @@ case ${1:-} in
         IFS= read -r pw; request "${pw}"; exit $? ;;
 esac
 
+# The start window at the live login is the "Welcome to Avola" tour with one more page in front, which has the
+# button "Install Avola OS" (Markus 2026-12-25). The page list is the tour's own, so new pages come along.
+if [[ ${1:-} == --welcome ]]; then
+    pages=$(sed -n 's/^Exec=plasma-welcome --pages //p' /usr/share/applications/org.avola.welcome.desktop | head -n1)
+    exec plasma-welcome --pages "00-Install${pages:+,${pages}}"
+fi
+
 # One installer at a time (the login window and the app menu entry could both start it)
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/avola-install.lock"
 if ! flock -n 9; then
@@ -58,19 +65,9 @@ if ! flock -n 9; then
     exit 0
 fi
 
-if [[ ${1:-} == --welcome ]]; then
-    kdialog --title "Welcome to Avola OS" --icon avola-installer \
-        --yes-label "Install Avola OS" --no-label "Explore first" \
-        --yesno "<h2>Welcome to Avola OS</h2>
-You are running Avola OS from the USB stick. Nothing on this computer has been changed.<br><br>
-<b>Install Avola OS</b> puts it on this computer. You choose the disk on the next pages.<br><br>
-<b>Explore first</b> lets you look around. When you are ready, open <b>Install Avola OS</b> in the app menu." 9>&-
-    [[ $? -eq 0 ]] || exit 0
-fi
-
 if needs_key; then
     kdialog --title "${TITLE}" --icon "${ICON}" --yes-label "Set a key password" --no-label "Skip" \
-        --warningyesno "<b>Secure Boot is on.</b><br><br>
+        --yesno "<b>Secure Boot is on.</b><br><br>
 Avola's TUXEDO drivers (keyboard light, fans, TUXEDO Control Center) are signed with Avola's own
 key, which this computer doesn't know yet. Choose a one-time key password now.<br><br>
 <b>After the installation, at the first restart, a blue screen appears</b> (MOK Manager). Press a key
