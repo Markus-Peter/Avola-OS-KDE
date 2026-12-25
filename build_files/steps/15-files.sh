@@ -33,23 +33,23 @@ if rpm -q nautilus-dropbox >/dev/null 2>&1; then
     cat /tmp/dropbox-ext.txt; rm -f /tmp/dropbox-ext.txt
     # the Dropbox program is downloaded per user on first start – never part of the image
     test ! -e /usr/lib64/dropbox-dist && test ! -e /opt/dropbox
-    # Its menu entry starts that download – PTLA-portal is the one place that does it now (Markus
-    # 2026-12-20): the image's entry is hidden; avola-user-setup gives a user the original back
-    # once Dropbox is installed in their home (~/.dropbox-dist). The launcher itself stays.
-    command -v dropbox
-    rpm -ql dropbox nautilus-dropbox | grep -E '\.desktop$' | sort -u > /tmp/dropbox-desktop.txt || true
-    echo "Dropbox's desktop files:"; cat /tmp/dropbox-desktop.txt
-    install -d /usr/share/avola/dropbox
-    while read -r f; do
-        [[ ${f} == /usr/share/applications/*.desktop && -f ${f} ]] || continue
-        install -m 0644 "${f}" "/usr/share/avola/dropbox/$(basename "${f}")"    # the original, for avola-user-setup
-        sed -i '/^NoDisplay=/d; /^\[Desktop Entry\]/a NoDisplay=true' "${f}"
-        grep -qx 'NoDisplay=true' "${f}"
-    done < /tmp/dropbox-desktop.txt
-    compgen -G '/usr/share/avola/dropbox/*.desktop' >/dev/null || { echo "::error::no Dropbox menu entry found to hide"; exit 1; }
-    if grep -q '^/etc/xdg/autostart/' /tmp/dropbox-desktop.txt; then
-        echo "NOTE: the dropbox package has an autostart entry:"; grep '^/etc/xdg/autostart/' /tmp/dropbox-desktop.txt
-    fi
+    # Dropbox is ready to sign in (Markus 2026-12-25; until then PTLA-portal installed it): our /usr/bin/dropbox gives it
+    # the real home folder and starts the package's launcher; avola-dropbox-download fetches Dropbox's own program once
+    # per user (enabled in 60-system.sh). The menu entry stays visible.
+    D=/usr/libexec/avola-dropbox
+    install -d "${D}/bin"
+    head -c 200 /usr/bin/dropbox | grep -aq python      # the package's launcher, not ours
+    mv /usr/bin/dropbox "${D}/dropbox-launcher"
+    install -m 0755 "${CTX}/system_files/usr/bin/dropbox" /usr/bin/dropbox
+    install -m 0755 "${CTX}/system_files${D}/open-normal" "${D}/open-normal"
+    for n in xdg-open firefox thunderbird flatpak; do ln -s ../open-normal "${D}/bin/${n}"; done
+    rpm -q python3-gpg                                    # the launcher checks Dropbox's signature with it
+    grep -q 'def update' "${D}/dropbox-launcher"         # what avola-dropbox-download calls
+    test -f /usr/share/applications/dropbox.desktop
+    if grep -qix 'NoDisplay=true' /usr/share/applications/dropbox.desktop; then echo "::error::Dropbox is hidden in the menu"; exit 1; fi
+    # an autostart entry of the package would open the sign-in window for everyone
+    rpm -ql dropbox nautilus-dropbox > /tmp/dropbox-desktop.txt
+    if grep '^/etc/xdg/autostart/' /tmp/dropbox-desktop.txt; then echo "::error::Dropbox would start by itself for every user"; exit 1; fi
     rm -f /tmp/dropbox-desktop.txt
 fi
 

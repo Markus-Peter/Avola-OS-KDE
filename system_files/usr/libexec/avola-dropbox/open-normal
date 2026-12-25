@@ -1,0 +1,8 @@
+#!/bin/sh
+# Started by Dropbox under the name of the program it wants (xdg-open, firefox …, links to this file): that program,
+# with the user's normal HOME and PATH. See /usr/bin/dropbox.
+PATH=$(printf '%s' "$PATH" | sed 's#/usr/libexec/avola-dropbox/bin:##g')
+[ -n "$AVOLA_HOME" ] && HOME=$AVOLA_HOME
+export HOME PATH
+unset AVOLA_HOME
+exec "${0##*/}" "$@"

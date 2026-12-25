@@ -1,0 +1,8 @@
+[Unit]
+Description=Avola OS: wait for the Dropbox sign-in
+
+[Path]
+PathExists=%h/.dropbox/info.json
+
+[Install]
+WantedBy=default.target

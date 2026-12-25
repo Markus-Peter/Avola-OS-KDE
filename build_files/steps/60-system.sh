@@ -223,6 +223,18 @@ fi
 # Per-user setup at login (Claude Code CLI, …) for every user
 systemctl --global enable avola-user-setup.service
 systemctl --global enable avola-app-update.timer
+# Dropbox ready to sign in (apps/Dropbox.md): its own program once per user, then the sidebars after the sign-in
+if rpm -q nautilus-dropbox >/dev/null 2>&1; then
+    systemctl --global enable avola-dropbox-download.service avola-dropbox-places.path
+    [[ $(systemctl --global is-enabled avola-dropbox-download.service) == enabled ]]
+    [[ $(systemctl --global is-enabled avola-dropbox-places.path) == enabled ]]
+    grep -q 'avola-dropbox/dropbox-launcher' /usr/bin/dropbox
+    test -x /usr/libexec/avola-dropbox/dropbox-launcher
+    for n in xdg-open firefox thunderbird flatpak; do
+        [[ $(realpath /usr/libexec/avola-dropbox/bin/${n}) == /usr/libexec/avola-dropbox/open-normal ]]
+    done
+fi
+systemd-analyze verify /usr/lib/systemd/system/avola-flathub.service 2>&1 | grep -i 'avola-flathub' || true
 # Automatic updates: download + stage in the background, applied on the next
 # reboot you choose (never reboots on its own)
 if [[ -f /etc/rpm-ostreed.conf ]] && grep -qE '^#?AutomaticUpdatePolicy=' /etc/rpm-ostreed.conf; then

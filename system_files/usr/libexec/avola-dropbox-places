@@ -1,0 +1,124 @@
+#!/usr/bin/python3 -I
+"""avola-dropbox-places – Dropbox in the sidebars of Files (Nautilus) and Dolphin, as soon as the user has signed in.
+
+Started by avola-dropbox-places.path when ~/.dropbox/info.json exists (Dropbox writes it at sign-in; it holds the real
+folder, also a moved one). Files: GTK bookmarks; Dolphin: KDE's places file. Each is added ONCE – removing the entry
+there is the user's choice and stays (one stamp per file manager in ~/.local/state/avola, with the folders added).
+An entry with the /home path (older images) becomes the real path: /home is a link to /var/home, and Files shows
+Dropbox's badges only for the path Dropbox itself uses.
+"""
+import json
+import os
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from urllib.parse import quote, unquote
+
+HOME = Path.home()
+INFO = HOME / ".dropbox/info.json"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "avola"
+GTK = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "gtk-3.0/bookmarks"
+PLACES = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "user-places.xbel"
+WAIT = int(os.environ.get("AVOLA_DROPBOX_WAIT") or 600)        # seconds for the folder to appear
+
+
+def folders():
+    """The Dropbox folders from info.json (personal and / or business)."""
+    try:
+        info = json.loads(INFO.read_text())
+    except (OSError, ValueError):
+        return []
+    return [Path(v["path"]) for v in info.values() if isinstance(v, dict) and str(v.get("path", "")).startswith("/")]
+
+
+def same(url, folder):
+    """Does this entry point to the folder, by whichever path?"""
+    return str(url).startswith("file:///") and os.path.realpath(unquote(url[7:])) == os.path.realpath(folder)
+
+
+def replace(path, text):
+    path = path.resolve()                                       # keep a symlink (dotfiles) a symlink
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".avola-new")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def files_sidebar(folder, add):
+    """One entry with Dropbox's own path; without `add` only existing ones are put right. True = nothing left to do."""
+    url = "file://" + quote(str(folder))
+    old = GTK.read_text(encoding="utf-8") if GTK.exists() else ""
+    lines, have = [], False
+    for line in old.splitlines():
+        href, _, label = line.partition(" ")
+        if same(href, folder):
+            if have:
+                continue                                        # the same folder twice
+            have, line = True, f"{url} {label or folder.name}"
+        lines.append(line)
+    if add and not have:
+        lines.append(f"{url} {folder.name}")
+    if lines != old.splitlines():
+        replace(GTK, "\n".join(lines) + "\n")
+    return True
+
+
+def dolphin_sidebar(folder, add):
+    if not PLACES.exists():
+        return False                    # Dolphin writes it at its first start – again at the next login
+    url = "file://" + quote(str(folder))
+    ns = dict(v for _, v in ET.iterparse(PLACES, events=["start-ns"]))    # keep every prefix as it is
+    ns.setdefault("bookmark", "http://www.freedesktop.org/standards/desktop-bookmarks")
+    for prefix, uri in ns.items():
+        ET.register_namespace(prefix, uri)
+    root = ET.parse(PLACES).getroot()
+    mine = [b for b in root.findall("bookmark") if same(b.get("href") or "", folder)]
+    changed = False
+    for b in mine[1:]:                                          # the same folder twice
+        root.remove(b)
+        changed = True
+    if mine and mine[0].get("href") != url:
+        mine[0].set("href", url)
+        changed = True
+    if add and not mine:
+        b = ET.SubElement(root, "bookmark", href=url)
+        ET.SubElement(b, "title").text = folder.name
+        meta = ET.SubElement(ET.SubElement(b, "info"), "metadata", owner="http://freedesktop.org")
+        ET.SubElement(meta, "{%s}icon" % ns["bookmark"], name="dropbox")
+        changed = True
+    if changed:
+        body = ET.tostring(root, encoding="unicode")
+        for prefix, uri in ns.items():  # ElementTree drops declarations it doesn't use – keep them
+            decl = f'xmlns:{prefix}="{uri}"'
+            if decl not in body:
+                body = body.replace("<xbel", "<xbel " + decl, 1)
+        replace(PLACES, '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xbel>\n' + body + "\n")
+    return True
+
+
+def main():
+    end = time.monotonic() + WAIT
+    while not (found := [f for f in folders() if f.is_dir()]):
+        if time.monotonic() >= end:
+            print("Dropbox is signed in, but its folder is not there yet – again at the next login")
+            return
+        time.sleep(2)
+    STATE.mkdir(parents=True, exist_ok=True)
+    old = (STATE / "dropbox-places.done").exists()              # the stamp of older images: both were added
+    for manager, sidebar in (("files", files_sidebar), ("dolphin", dolphin_sidebar)):
+        stamp = STATE / f"dropbox-places-{manager}.done"
+        done = stamp.read_text().splitlines() if stamp.exists() else [str(HOME / "Dropbox")] if old else []
+        known = {os.path.realpath(d) for d in done}
+        for f in found:
+            new = os.path.realpath(f) not in known
+            try:
+                if sidebar(f, new) and new:
+                    done.append(str(f))
+                    print(f"{manager}: {f} added to the sidebar")
+            except (OSError, ET.ParseError) as e:               # one file manager never blocks the other
+                print(f"{manager}: {e}")
+        if done:
+            stamp.write_text("\n".join(done) + "\n")
+
+
+main()

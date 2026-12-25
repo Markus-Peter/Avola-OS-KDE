@@ -266,6 +266,8 @@ test -f /usr/share/plasma/plasmoids/org.avola.terminaltable/contents/ui/Glyph.qm
 test -x /usr/bin/avola-lock && test -x /usr/bin/avola-sidepanels && test -x /usr/libexec/avola-menu-login
 # Desktop icons (Avola settings → Desktop, off by default; claude/next-pins-2026-12-25-midday-handover.md)
 test -x /usr/bin/avola-desktop-icons
+# Bar and dock on every screen, workspaces per screen (claude/next-pins-2026-12-26-dropbox-screens-handover.md)
+test -x /usr/bin/avola-workspaces
 test -f /etc/xdg/autostart/avola-menu-login.desktop
 # KDE's Quick launch widget (side panels): Plasma 6 installs widgets with C++ code as a plugin file
 # (a plain test – `ls` of two paths exits 2 when one is missing, which fails a pipe under pipefail)

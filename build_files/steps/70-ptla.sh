@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 # PTLA-portal ("Portal to Lovely Apps", Markus-Peter/Linux-Apps ptla/, Markus 2026-12-20) – the one
 # place to add apps: Flatpaks (system Flathub, Flatpak's own prompt), home installs (avola-app),
-# Homebrew (avola-brew), Dropbox (the dropbox launcher), Claude Code, web apps. Opens by itself only
+# Homebrew (avola-brew), Claude Code, web apps. Opens by itself only
 # at the first login (autostart entry; `ptla --first-login` exits once the welcome was seen).
 # Built in the Containerfile's "linuxapps" stage (build_files/linux-apps.sh); 47-image-switcher.sh
 # already copied /linuxapps/root/usr – here (after 60-system.sh put avola-app/avola-brew in place,
@@ -54,6 +54,7 @@ pages = d["pages"]
 apps = [a for p in pages for a in p.get("apps", [])]
 assert len(pages) == 17, f"{len(pages)} pages, expected 17"
 assert d["edition"] == sys.argv[2], d["edition"]
+assert not [a for a in apps if a.get("name") == "Dropbox"], "Dropbox is in the image, not in PTLA-portal (Linux-Apps pin?)"
 can = sum(1 for a in apps if a.get("can"))
 print(f"PTLA-portal: {len(pages)} pages, {len(apps)} apps, {can} can be ticked on {sys.argv[2]}")
 for a in apps:
@@ -63,7 +64,7 @@ PY
 rm -rf "${T}"
 
 # What it calls on this image (report; the home installs and Homebrew must exist on every spin)
-for c in flatpak avola-app avola-brew dropbox konsole kreadconfig6 kwriteconfig6 bootc-image-switcher plasma-discover; do
+for c in flatpak avola-app avola-brew konsole kreadconfig6 kwriteconfig6 bootc-image-switcher plasma-discover; do
     command -v "${c}" >/dev/null || { echo "::error::PTLA-portal needs ${c}"; exit 1; }
 done
 systemctl is-enabled avola-flathub.timer      # Flathub itself is added at boot (avola-flathub)

@@ -1,0 +1,21 @@
+#!/usr/bin/bash
+# avola-dropbox-download – Dropbox's own program, once per user, silently, straight from Dropbox (Markus 2026-12-25: "the
+# only thing I need to do is log in"). It may not be part of the image (closed software). The launcher checks Dropbox's
+# signature (python3-gpg). It is NOT started here: the user clicks Dropbox and signs in.
+# Without internet it waits (asks once a minute, downloads nothing). Exit 1 = a failed download; the service tries again
+# later, less and less often – each try is a full download. Removed later by the user: stays away (stamp).
+set -uo pipefail
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/avola
+DROPBOX=${AVOLA_DROPBOX:-/usr/bin/dropbox}
+mkdir -p "${STATE}"
+[[ -f ${STATE}/dropbox-download.done ]] && exit 0
+if [[ ! -x ${HOME}/.dropbox-dist/dropboxd ]]; then
+    until curl -sS -o /dev/null --max-time 20 https://www.dropbox.com/robots.txt; do
+        echo "Dropbox can't be reached – asking again in a minute"
+        sleep "${AVOLA_DROPBOX_PAUSE:-60}"
+    done
+    # without a display the launcher uses its text mode; it asks once whether to download the closed program
+    env -u DISPLAY -u WAYLAND_DISPLAY timeout 30m "${DROPBOX}" update <<< y
+    [[ -x ${HOME}/.dropbox-dist/dropboxd ]] || { echo "Dropbox could not be downloaded – trying again later"; exit 1; }
+fi
+date > "${STATE}/dropbox-download.done"

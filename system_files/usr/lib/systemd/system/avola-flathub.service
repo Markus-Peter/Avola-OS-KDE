@@ -8,6 +8,12 @@ After=network-online.target flatpak-add-fedora-repos.service
 Type=oneshot
 ExecStart=/usr/libexec/avola-flathub
 TimeoutStartSec=30min
+# First start without internet: again after 2 minutes, then less often (at most every 15), not only at the timer's
+# next turn 6 hours later (Markus 2026-12-25)
+Restart=on-failure
+RestartSec=2min
+RestartSteps=5
+RestartMaxDelaySec=15min
 Nice=10
 # Started by avola-flathub.timer (2 min after boot, then every 6 h until
 # done) – not part of the boot

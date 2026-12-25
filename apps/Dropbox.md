@@ -5,17 +5,19 @@ id: [nautilus-dropbox, dropbox, dolphin-plugins]
 edition: mini
 hardware: [all]
 ---
-Dropbox in the home folder, native in both file managers (Markus, 2026-12-19). From RPM
-Fusion nonfree (enabled in `05-codecs.sh`): `nautilus-dropbox` (the open-source Nautilus
-extension: sync badges and the Dropbox right-click menu) and `dropbox` (the small starter).
-The Dropbox program itself is NOT in the image: PTLA-portal installs it (Markus 2026-12-20 –
-`dropbox start -i` downloads it into the user's home, `~/.dropbox-dist`); the user signs in,
-`~/Dropbox` appears and Dropbox then starts at every login on its own. The image hides Dropbox's
-own menu entry (it would start that download); `avola-user-setup` gives a user the original entry
-back once `~/.dropbox-dist` exists (from the next login). Dolphin: `dolphin-plugins` (Fedora) has KDE's Dropbox
+Dropbox, ready to sign in (Markus, 2026-12-25) and native in both file managers. From RPM Fusion nonfree (enabled in
+`05-codecs.sh`): `nautilus-dropbox` (the open-source Nautilus extension: sync badges and the right-click menu) and
+`dropbox` (the small starter). Dropbox's own program is closed and NOT in the image: `avola-dropbox-download` fetches it
+once per user, silently, straight from Dropbox (signature checked), and does not start it. The user clicks Dropbox and
+signs in; after that it starts at every login on its own. PTLA-portal no longer offers it.
+`/usr/bin/dropbox` is ours: it gives Dropbox the real home folder (`/home` is a link to `/var/home`, which Dropbox calls
+an unsupported file system) and the programs it opens the normal one; the package's launcher is
+`/usr/libexec/avola-dropbox/dropbox-launcher`.
+Dolphin: `dolphin-plugins` (Fedora) has KDE's Dropbox
 plugin; it is switched on by default through Dolphin's own setting (`/etc/xdg/dolphinrc`,
-`[VersionControl] enabledPlugins=Dropbox,Git` – 15-files.sh). Once `~/Dropbox` exists,
-`avola-user-setup` adds it to the sidebars of Dolphin and Nautilus, once.
+`[VersionControl] enabledPlugins=Dropbox,Git` – 15-files.sh). After the sign-in `avola-dropbox-places` adds
+the folder to the sidebars of Files and Dolphin, once, with Dropbox's own path (`/var/home/…`) – only through that path does
+Files show the badges and the menu.
 Known KDE issue (bug 483080): with the Dropbox and Git plugins both on, Git badges can be
 missing in folders under the home folder that also hold `~/Dropbox`; switch one off in
 Dolphin → Configure → Context Menu/Plugins if that matters.

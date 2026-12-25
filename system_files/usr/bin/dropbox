@@ -1,0 +1,9 @@
+#!/bin/sh
+# Avola: /home is only a link to /var/home. Dropbox needs the real path ("file system that is no longer supported",
+# "isn't responding"), but the programs it opens must get the normal HOME back (Firefox no longer finds its running
+# window otherwise). /usr/libexec/avola-dropbox/bin does that. The package's own launcher: dropbox-launcher.
+AVOLA_HOME=${AVOLA_HOME:-$HOME}
+real=$(realpath -- "$HOME") && [ -n "$real" ] && HOME=$real
+PATH=/usr/libexec/avola-dropbox/bin:$PATH
+export AVOLA_HOME HOME PATH
+exec /usr/libexec/avola-dropbox/dropbox-launcher "$@"

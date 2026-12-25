@@ -1,0 +1,22 @@
+[Unit]
+Description=Avola OS: download Dropbox once, ready to sign in
+Documentation=file:///usr/libexec/avola-dropbox-download
+# not in the live system, not for the login screen's own user (sddm) or root
+ConditionKernelCommandLine=!rd.live.image
+ConditionUser=!@system
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/avola-dropbox-download
+# A failed download: again after 5 minutes, then less and less often, at most every 6 hours
+Restart=on-failure
+RestartSec=5min
+RestartSteps=5
+RestartMaxDelaySec=6h
+# waits for the internet by itself; the download has its own limit
+TimeoutStartSec=infinity
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=default.target

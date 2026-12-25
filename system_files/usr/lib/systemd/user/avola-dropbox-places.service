@@ -1,0 +1,11 @@
+[Unit]
+Description=Avola OS: Dropbox in the sidebars of Files and Dolphin
+Documentation=file:///usr/libexec/avola-dropbox-places
+
+[Service]
+Type=oneshot
+# PathExists would start it again and again while the file exists; this way it runs once per login
+RemainAfterExit=yes
+ExecStart=/usr/libexec/avola-dropbox-places
+TimeoutStartSec=15min
+Nice=10
