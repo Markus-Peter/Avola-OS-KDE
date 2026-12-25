@@ -117,12 +117,15 @@ guest 180 '
     echo "--- warnings"; journalctl -b -p warning --no-pager | grep -v pam_unix | tail -40' | cut -c1-260
 grep -q "^session: [1-9]" <<< "${live}" || echo "::warning::the live user is not logged in (see 2-live-desktop)"
 # The Welcome to Avola tour in a real session (its own screenshot; errors in the log)
+# (as a unit of the live user's own systemd, like KDE starts apps: it has the desktop's address, and polkit
+# counts it to the session at the screen – with runuser alone neither works, ISO run 9)
 guest 60 'E=$(sed -n "s/^Exec=//p" /usr/share/applications/org.avola.welcome.desktop | head -1); [ -n "$E" ] || { echo "no tour in this image"; exit 0; }
-    (runuser -u liveuser -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus QT_FORCE_STDERR_LOGGING=1 \
-        timeout 25 $E > /tmp/tour.log 2>&1 &) ; sleep 14; echo "welcome tour open: $(pgrep -fc "[p]lasma-welcome --pages")"' | tee "${work}/tour-open.txt"
+    runuser -u liveuser -- env XDG_RUNTIME_DIR=/run/user/1000 systemd-run --user --quiet --collect --unit=avola-tour \
+        --setenv=QT_FORCE_STDERR_LOGGING=1 /usr/bin/timeout 25 $E
+    sleep 14; echo "welcome tour open: $(pgrep -fc "[p]lasma-welcome --pages")"' | tee "${work}/tour-open.txt"
 grep -qE 'no tour|tour open: [1-9]' "${work}/tour-open.txt" || echo "::warning::the Welcome to Avola tour didn't stay open (see 2-welcome-tour)"
 shot 2-welcome-tour
-tour=$(guest 60 'sleep 12; cat /tmp/tour.log 2>/dev/null' | cut -c1-240)
+tour=$(guest 60 'sleep 12; journalctl -b --no-pager -o cat _SYSTEMD_USER_UNIT=avola-tour.service 2>/dev/null' | cut -c1-240)
 printf '%s\n' "${tour}" | tail -15
 grep -q "Couldn't load page" <<< "${tour}" && fail "a page of the Welcome to Avola tour doesn't load"
 settle=$(guest 60 'udevadm settle --timeout=40 && echo yes || echo no')
@@ -139,8 +142,12 @@ guest 90 'pkill -TERM -f "[a]vola-install-start"; pkill -TERM kdialog
           echo "anaconda processes left: $(pgrep -fc "[p]yanaconda|[s]bin/anaconda|[b]in/anaconda")"' | cut -c1-200
 if [[ ${TARGET} == *tuxedo* ]]; then
     # as the live user, like the window does (as root it hid the 2026-12-24 bug)
-    key=$(guest 60 'echo avolatest12 | runuser -u liveuser -- /usr/libexec/avola-install-start --request-password-stdin 2>&1; mokutil --list-new 2>/dev/null | grep -c "Avola OS"')
+    key=$(guest 60 'echo avolatest12 | runuser -u liveuser -- env XDG_RUNTIME_DIR=/run/user/1000 systemd-run --user --quiet --collect --wait --pipe /usr/libexec/avola-install-start --request-password-stdin 2>&1; mokutil --list-new 2>/dev/null | grep -c "Avola OS"')
     printf '%s\n' "${key}"
+    grep -qx "Avola OS key requested" <<< "${key}" || {
+        shot 2-key-request
+        guest 30 'ls /etc/polkit-1/rules.d /usr/share/polkit-1/rules.d; ls /etc/sudoers.d; journalctl -b --no-pager | grep -iE "pkexec|polkit|sudo" | tail -15' | cut -c1-240
+    }
     grep -qx "Avola OS key requested" <<< "${key}" || fail "the Secure Boot key request did not work"
 fi
 ks=$(base64 -w0 < "${here}/test.ks")
