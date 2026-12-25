@@ -8,7 +8,7 @@ name: Installer ISO
 #   4. VM test with UEFI + Secure Boot: boot, unattended install, boot the installed disk
 #   5. only a tested ISO is offered (artifact); screenshots always
 # The installed system then follows <image>:<channel> on ghcr.io like `avola-channel <channel>`.
-# A push that changes iso/ or this file builds the default (TUXEDO-DX, testing).
+# A push that changes iso/ or this file builds TUXEDO-DX and AMD, both testing (Markus 2026-12-25).
 
 on:
   workflow_dispatch:
@@ -30,17 +30,23 @@ on:
       - .github/workflows/iso.yml
 
 concurrency:
-  group: iso-${{ inputs.image || 'avola-os-kde-tuxedo-dx' }}-${{ inputs.channel || 'testing' }}
+  group: iso-${{ inputs.image || 'push' }}-${{ inputs.channel || 'testing' }}
   cancel-in-progress: true
 
 env:
-  IMAGE_NAME: ${{ inputs.image || 'avola-os-kde-tuxedo-dx' }}
   CHANNEL: ${{ inputs.channel || 'testing' }}
   REGISTRY: ghcr.io/markus-peter
 
 jobs:
   iso:
+    name: ${{ matrix.image }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false      # one ISO failing doesn't stop the other
+      matrix:
+        image: ${{ fromJSON(inputs.image && format('["{0}"]', inputs.image) || '["avola-os-kde-tuxedo-dx", "avola-os-kde-amd"]') }}
+    env:
+      IMAGE_NAME: ${{ matrix.image }}
     timeout-minutes: 180
     permissions:
       contents: read
