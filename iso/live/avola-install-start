@@ -51,11 +51,11 @@ case ${1:-} in
         IFS= read -r pw; request "${pw}"; exit $? ;;
 esac
 
-# The start window at the live login is the "Welcome to Avola" tour with one more page in front, which has the
-# button "Install Avola OS" (Markus 2026-12-25). The page list is the tour's own, so new pages come along.
+# The start window at the live login is the "Welcome to Avola" tour with one more page in front and one at the
+# end, both with the button "Install Avola OS" (Markus 2026-12-25). The page list is the tour's own, so new pages come along.
 if [[ ${1:-} == --welcome ]]; then
     pages=$(sed -n 's/^Exec=plasma-welcome --pages //p' /usr/share/applications/org.avola.welcome.desktop | head -n1)
-    exec plasma-welcome --pages "00-Install${pages:+,${pages}}"
+    exec plasma-welcome --pages "00-Install${pages:+,${pages}},99-Install"
 fi
 
 # One installer at a time (the login window and the app menu entry could both start it)

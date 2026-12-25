@@ -133,10 +133,11 @@ sed -i -e 's/^Name=.*/Name=Install Avola OS/' -e '/^Name\[/d' \
        -e 's|^Exec=.*|Exec=/usr/libexec/avola-install-start|' -e '/^TryExec=/d' \
        -e 's/^Icon=.*/Icon=avola-installer/' "${DESK}"
 install -Dm644 "${DESK}" /etc/xdg/autostart/avola-install.desktop
-# At the login: the "Welcome to Avola" tour with an install page in front, instead of KDE's own welcome
+# At the login: the "Welcome to Avola" tour with an install page in front and at the end, instead of KDE's own welcome
 command -v plasma-welcome
 test -f /usr/share/applications/org.avola.welcome.desktop
 install -Dm644 "${LIVE}/00-Install.qml" /usr/share/plasma/plasma-welcome/extra-pages/00-Install.qml
+install -Dm644 "${LIVE}/99-Install.qml" /usr/share/plasma/plasma-welcome/extra-pages/99-Install.qml
 for t in dark light; do
     install -Dm644 "/usr/share/avola/logo/avola-mark-${t}.svg" "/usr/share/avola/installer/start-${t}.svg"
 done
