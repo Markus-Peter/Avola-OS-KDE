@@ -31,7 +31,8 @@ small changes queued to ride along with the next build.
 - Ask before starting a long-running action (a build is ~15 min); diagnose with
   quick checks first.
 - A failing build: fix and push without asking again, up to 5 failed
-  attempts; after the 5th, stop and decide together (Markus, 2026-12-08).
+  attempts; tell Markus about every failed build right away (2026-12-25); after the 5th, stop and
+  decide together (2026-12-08).
 - Few outside dependencies, pinned with checksums (exception: Claude Desktop).
 - The look starts from scratch: don't bring back the Valhalla icon sets.
 - Release channels: CI only ever pushes `dev`; `testing`/`stable`/`latest`
