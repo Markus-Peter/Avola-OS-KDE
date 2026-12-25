@@ -1,8 +1,8 @@
 # Avola OS KDE installer: what Anaconda installs (included from interactive-defaults.ks;
 # the VM test in iso/test includes it too). @TARGET@ is filled in by iso/build-live.sh.
 
-# The image copy on the stick – no internet needed while installing
-ostreecontainer --url=/usr/share/avola/install-image --transport=oci --no-signature-verification
+# The image copy on the stick (container storage, iso/Containerfile.live) – no internet needed while installing
+ostreecontainer --url=localhost/avola-install:latest --transport=containers-storage --no-signature-verification
 
 # Start the graphical login. Anaconda sets multi-user.target (text login) on its own when it runs
 # in text mode – the VM test does (ISO run 7: "avola login:" on tty1) – so say it explicitly.

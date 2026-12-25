@@ -271,9 +271,10 @@ project doc `claude/palettes-from-valhalla.md`).
 
 ### Avola's installer ISO (first green run 2026-12-24, `.github/workflows/iso.yml`, `iso/`)
 
-- **How:** the channel's build (cosign-checked) is copied with skopeo into an OCI folder on the
-  ISO (`/usr/share/avola/install-image`); Anaconda installs it with
-  `ostreecontainer --transport=oci` (offline, about 4 min in the VM); a `%post --nochroot` sets the
+- **How:** the channel's build (cosign-checked) is pulled into the live system's own container storage
+  (`localhost/avola-install`); Anaconda installs it with `ostreecontainer --transport=containers-storage`
+  (offline; the test has no internet). Unpacked there, its files are the same as the live system's and squashfs
+  keeps them once. Until 2026-12-25 it was a packed OCI folder (`--transport=oci`, 5.3 GB on top; ISO 10.5 GB); a `%post --nochroot` sets the
   origin to `ostree-image-signed:docker://ghcr.io/markus-peter/<image>:<channel>`. Titanoboa
   (pinned commit) makes the ISO from `iso/Containerfile.live`. TUXEDO-DX: **9.8 GB** (16 GB stick;
   too big for a GitHub release).

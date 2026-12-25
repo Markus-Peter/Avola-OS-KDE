@@ -1,7 +1,8 @@
 name: Installer ISO
 
 # The installer ISO of an Avola OS KDE image for one release channel (docs: iso/, lessons-learned §7).
-#   1. the channel's current build, signature-checked, is copied onto the ISO → installing needs no internet
+#   1. the channel's current build, signature-checked, goes into the live system's container
+#      storage → installing needs no internet, and squashfs keeps files both have only once
 #   2. live system = that image + live boot + Anaconda (iso/Containerfile.live), never pushed
 #   3. Titanoboa's ISO script (copy in iso/titanoboa) makes the ISO, with Avola's boot menu
 #   4. VM test with UEFI + Secure Boot: boot, unattended install, boot the installed disk
@@ -85,15 +86,6 @@ jobs:
           ls -l iso/build/themes/dist/avola/installer
           test -f iso/build/themes/dist/avola/installer/installer-logo-light.svg
 
-      - name: Copy the image onto the ISO payload
-        run: |
-          set -euo pipefail
-          mkdir -p iso/build
-          skopeo copy --retry-times 3 --preserve-digests \
-            "docker://${REGISTRY}/${IMAGE_NAME}@${{ steps.image.outputs.digest }}" "oci:iso/build/payload"
-          du -sh iso/build/payload
-          df -h /
-
       - name: Build the live system
         run: |
           set -euo pipefail
@@ -102,7 +94,6 @@ jobs:
             --build-arg IMAGE="${REGISTRY}/${IMAGE_NAME}@${{ steps.image.outputs.digest }}" \
             --build-arg IMAGE_NAME="${IMAGE_NAME}" --build-arg CHANNEL="${CHANNEL}" \
             -t localhost/avola-live:latest .
-          rm -rf iso/build/payload
           sudo podman rmi "${REGISTRY}/${IMAGE_NAME}@${{ steps.image.outputs.digest }}" || true
           sudo podman image ls
           df -h /
@@ -144,7 +135,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf xorriso > /dev/null
           ls -l /dev/kvm
-          bash iso/test/test-iso.sh "${{ steps.out.outputs.iso }}" \
+          DIGEST="${{ steps.image.outputs.digest }}" bash iso/test/test-iso.sh "${{ steps.out.outputs.iso }}" \
             "${REGISTRY}/${IMAGE_NAME}:${CHANNEL}" shots
 
       - name: Screenshots

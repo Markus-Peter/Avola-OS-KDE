@@ -3,11 +3,10 @@
 #   IMAGE       the published image, by digest (ghcr.io/markus-peter/<image>@sha256:…)
 #   IMAGE_NAME  e.g. avola-os-kde-tuxedo-dx
 #   CHANNEL     dev | testing | stable – what the installed system follows afterwards
-# The image to install is copied onto the ISO (iso/build/payload, an OCI directory made by
-# the workflow with skopeo), so installing needs no internet.
 ARG IMAGE
 FROM ${IMAGE}
 
+ARG IMAGE
 ARG IMAGE_NAME
 ARG CHANNEL
 COPY iso/live/ /tmp/live/
@@ -17,6 +16,14 @@ COPY iso/build-live.sh /tmp/build-live.sh
 COPY build_files/kde-welcome.sh /tmp/avola-kde-welcome.sh
 RUN IMAGE_NAME="${IMAGE_NAME}" CHANNEL="${CHANNEL}" bash /tmp/build-live.sh && rm -rf /tmp/build-live.sh /tmp/avola-kde-welcome.sh /tmp/live /tmp/installer-art /tmp/grub-avola
 
-# Last, so a fix in build-live.sh doesn't copy the 4 GB again in a local build
-COPY iso/build/payload/ /usr/share/avola/install-image/
-RUN test -f /usr/share/avola/install-image/index.json && test -f /usr/share/avola/install-image/oci-layout
+# The image that gets installed, in the live system's own container storage – UNPACKED, so squashfs stores its
+# files only once together with the live system's (they are the same files). As a packed OCI folder it took
+# 5.3 GB of its own (until 2026-12-25). The way Bluefin, Aurora and Bazzite do it. Pulled by digest and checked
+# against the image's own signature rules. Installing needs no internet.
+RUN set -eux; \
+    podman pull -q "${IMAGE}"; \
+    podman tag "${IMAGE}" localhost/avola-install:latest; \
+    podman image exists localhost/avola-install:latest; \
+    podman image ls --digests; \
+    ls -A /var/tmp; \
+    du -sh /var/lib/containers/storage

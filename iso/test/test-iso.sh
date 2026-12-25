@@ -37,14 +37,15 @@ test -f "${VARS}" || fail "no Secure Boot variables at ${VARS}"
 qemu-img create -q -f qcow2 "${work}/disk.qcow2" 48G
 cp "${VARS}" "${work}/vars.fd"
 
-start() { # start <name> [extra qemu arguments]
+NET=""
+start() { # start <name> [extra qemu arguments]; NET=",restrict=on" = no internet in the VM
     local name=$1; shift
     sudo qemu-system-x86_64 -enable-kvm -machine q35,smm=on -cpu host -m 8192 -smp 4 \
         -global driver=cfi.pflash01,property=secure,value=on \
         -drive if=pflash,format=raw,unit=0,readonly=on,file="${CODE}" \
         -drive if=pflash,format=raw,unit=1,file="${work}/vars.fd" \
         -drive file="${work}/disk.qcow2",format=qcow2,if=virtio,discard=unmap,detect-zeroes=unmap \
-        -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+        -netdev "user,id=n0${NET}" -device virtio-net-pci,netdev=n0 \
         -device virtio-serial -chardev socket,path="${work}/qga.sock",server=on,wait=off,id=qga0 \
         -device virtserialport,chardev=qga0,name=org.qemu.guest_agent.0 \
         -qmp unix:"${work}/qmp.sock",server=on,wait=off \
@@ -77,18 +78,21 @@ xorriso -osirrox on -indev "${ISO}" -ls /boot/grub2/theme 2>/dev/null | grep -q 
     || fail "the Avola boot menu files are not on the ISO"
 
 echo "=== 1. the stick: boot menu and live desktop (Secure Boot on)"
+NET=",restrict=on"     # installing must work without internet (Markus 2026-12-25)
 start live -cdrom "${ISO}"
+NET=""
 sleep 6; shot 1-boot-menu
 wait_agent 8 || { shot 2-live-stuck; fail "the live system did not come up within 8 minutes (see 2-live-stuck)"; }
 sleep 45; shot 2-live-desktop
 live=$(guest 60 '
     echo "secure boot: $(mokutil --sb-state 2>&1 | head -1)"
     echo "live marker: $(tr "\n" " " < /usr/share/avola/live 2>/dev/null)"
-    echo "install image: $(test -f /usr/share/avola/install-image/index.json && echo yes || echo no)"
+    echo "install image: $(podman image exists localhost/avola-install:latest && echo yes || echo no)"
     echo "session: $(loginctl list-sessions --no-legend 2>/dev/null | grep -c liveuser)"
     echo "failed units: $(systemctl --failed --no-legend | wc -l)"; systemctl --failed --no-legend
     echo "start window: $(pgrep -fc "[p]lasma-welcome --pages 00-Install")"
     echo "kde welcome center: $(pgrep -fa "[p]lasma-welcome" | grep -vc -- "--pages 00-Install")"
+    echo "internet: $(curl -sS -m 10 -o /dev/null https://ghcr.io/ 2>/dev/null && echo yes || echo no)"
     echo "alert sounds: $(kreadconfig6 --file /etc/xdg/kdeglobals --group Sounds --key Enable)"
     echo "installer branding: $(ls /usr/share/cockpit/branding/avola 2>/dev/null | tr "\n" " ")"
     echo "kernel: $(uname -r)"; free -g | sed -n 1,2p; df -h /var/tmp / | tail -2
@@ -102,6 +106,7 @@ grep -qx "install image: yes" <<< "${live}" || fail "the image copy is missing o
 grep -qx "kde welcome center: 0" <<< "${live}" || fail "KDE's Welcome Center still opens in the live system"
 grep -q "installer branding: .*installer-logo-light.svg" <<< "${live}" || fail "the installer has no Avola branding"
 grep -q "^start window: [1-9]" <<< "${live}" || fail "Avola's start window did not open at the live login"
+grep -qx "internet: no" <<< "${live}" || fail "the VM has internet – the offline install would not be tested"
 grep -qx "alert sounds: false" <<< "${live}" || fail "the alert sounds are still on in the live system"
 echo "--- live system details"
 guest 180 '
@@ -186,6 +191,14 @@ dep=${origins[0]%.origin}
 sudo grep -qx "container-image-reference=ostree-image-signed:docker://${TARGET}" "${origins[0]}" \
     || fail "the installed system does not take its updates from ${TARGET} (signature-checked)"
 sudo test -e "${dep}/usr/share/avola/live" && fail "the installed system contains the live system's files"
+# Updates fetch only layers the disk doesn't have: all layers of the installed build must be known by the same names
+repo=$(sudo find "${mnt}" -maxdepth 4 -type d -path '*/ostree/repo' 2>/dev/null | head -1)
+sudo find "${repo}/refs/heads/ostree/container/blob" -type f -printf '%f\n' 2>/dev/null | sed 's/_3A_/:/' | sort > "${work}/have.txt"
+skopeo inspect --raw "docker://${TARGET%:*}@${DIGEST:-}" 2>/dev/null \
+    | python3 -I -c 'import json,sys; print("\n".join(sorted({l["digest"] for l in json.load(sys.stdin)["layers"]})))' > "${work}/want.txt" 2>/dev/null
+echo "layers of the image: $(wc -l < "${work}/want.txt"), known on the disk: $(comm -12 "${work}/want.txt" "${work}/have.txt" | wc -l) (of $(wc -l < "${work}/have.txt"))"
+[[ -s ${work}/want.txt && -z $(comm -23 "${work}/want.txt" "${work}/have.txt" | tail -n +3) ]] \
+    || { echo "::warning::the first update after installing may download more than the changes"; head -3 "${work}/want.txt" "${work}/have.txt"; }
 sudo grep -E '^(PRETTY_NAME|IMAGE_NAME)=' "${dep}/usr/lib/os-release"
 t=$(sudo readlink "${dep}/etc/systemd/system/default.target" 2>/dev/null || sudo readlink "${dep}/usr/lib/systemd/system/default.target")
 echo "default target: ${t}"
