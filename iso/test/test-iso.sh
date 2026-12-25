@@ -193,6 +193,8 @@ echo "default target: ${t}"
 [[ ${t} == *graphical.target ]] || fail "the installed system starts at a text login (default target ${t})"
 dm=$(sudo readlink "${dep}/etc/systemd/system/display-manager.service" 2>/dev/null)
 echo "display manager: ${dm}"
+sudo grep -A1 -Fx '[Module-kded_plasma_welcome]' "${dep}/etc/xdg/kded5rc" | grep -qx 'autoload=false' \
+    || fail "KDE's Welcome Center would open over PTLA at the first login"
 [[ ${dm} == *sddm.service ]] || fail "no display manager (sddm) on the installed system"
 notes=$(sudo find "${mnt}" -maxdepth 8 -type d -path '*/log/avola-install' 2>/dev/null | head -1)
 [[ -n ${notes} ]] || fail "no installer notes (/var/log/avola-install) on the installed system"

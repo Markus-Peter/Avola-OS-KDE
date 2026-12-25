@@ -79,6 +79,12 @@ install -Dm644 "${LIVE}/kscreenlockerrc" /etc/xdg/kscreenlockerrc
 
 # KDE's Welcome Center stays off here too (also in the image, 40-look.sh; here for an older image)
 bash /tmp/avola-kde-welcome.sh
+# kded6 still reads its settings from kded5rc (KDE/kded src/kded.cpp); image 45.20261224.2 has them in
+# kded6rc, where nobody looks (ISO run 8, 2026-12-25: the window still opened)
+kwriteconfig6 --file /etc/xdg/kded5rc --group Module-kded_plasma_welcome --key autoload false
+chmod 644 /etc/xdg/kded5rc
+grep -A1 -Fx '[Module-kded_plasma_welcome]' /etc/xdg/kded5rc | grep -x 'autoload=false'
+test -f /usr/lib64/qt6/plugins/kf6/kded/kded_plasma_welcome.so
 
 # ostree needs a lot of room in /var/tmp while it installs; in the live system /var/tmp would
 # be on the small /run tmpfs (titanoboa example, Bazzite)

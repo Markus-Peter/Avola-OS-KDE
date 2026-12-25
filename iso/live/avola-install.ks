@@ -65,3 +65,15 @@ systemctl set-default graphical.target
 systemctl get-default
 systemctl is-enabled sddm.service display-manager.service || true
 %end
+
+# KDE's Welcome Center must not open over PTLA at the first login. Image 45.20261224.2 has the switch in the
+# wrong file (kded6rc; KDE reads kded5rc). Newer images bring the right file themselves – then this changes nothing.
+%post --log=/tmp/avola-post-welcome.log
+set -x
+if ! grep -qsFx '[Module-kded_plasma_welcome]' /etc/xdg/kded5rc; then
+    printf '\n[Module-kded_plasma_welcome]\nautoload=false\n' >> /etc/xdg/kded5rc
+    chmod 644 /etc/xdg/kded5rc
+    restorecon /etc/xdg/kded5rc || true
+fi
+cat /etc/xdg/kded5rc
+%end
