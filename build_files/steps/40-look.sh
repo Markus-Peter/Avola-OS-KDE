@@ -141,6 +141,18 @@ test -f /usr/share/plasma/look-and-feel/avola-afterlogin/contents/splash/Splash.
 test -f /usr/share/plasma/look-and-feel/avola-afterlogin/contents/splash/images/logo-tagline.svg
 kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Engine KSplashQML
 kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme avola-afterlogin
+# At a user's FIRST login KDE takes the splash from the global theme's own defaults: startplasma copies them to
+# ~/.config/kdedefaults and reads that before /etc/xdg (Markus 2026-12-25: KDE's symbols after a fresh install).
+# So Avola's splash is set there too, like the default wallpaper above. A user's own choice still wins.
+n=0
+for d in /usr/share/plasma/look-and-feel/*/contents/defaults; do
+    [[ -f ${d} ]] || continue
+    kwriteconfig6 --file "${d}" --group ksplashrc --group KSplash --key Theme avola-afterlogin
+    [[ $(kreadconfig6 --file "${d}" --group ksplashrc --group KSplash --key Theme) == avola-afterlogin ]]
+    n=$((n + 1))
+done
+echo "splash at the first login: avola-afterlogin in ${n} global themes"
+((n >= 1)) || { echo "::error::no global theme found – KDE's splash would show at the first login"; exit 1; }
 
 # --- Avola's default look: the "avola" palette (Markus 2026-12-19, project doc
 # claude/avola-default-look-handover.md) – dark surfaces + Avola gold, light with #B08A1E.
