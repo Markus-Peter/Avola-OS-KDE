@@ -48,11 +48,6 @@ Seen and harmless, nothing to do: `mcelog` fails in VMs (known); early udev
 /dev/kvm have the right owners); a leftover `~/.XCompose` from the Omarchy
 days in Markus' home.
 
-- **[proposed, waiting for Markus's OK]** `newuidmap`/`newgidmap` also setuid
-  (as Starhaven does): in the CI test VM their file capabilities are gone
-  (xattrs don't survive bcvk's ephemeral boot), so rootless podman fails there
-  with "newuidmap: write to uid_map failed". Root podman, distrobox and the new
-  policy were fine in the same VM (boot test 49928687402, 2026-12-17).
 
 - Dolphin back as a second file manager (Nautilus stays the default) –
   15-files.sh, apps/Dolphin.md (Markus, 2026-12-17).

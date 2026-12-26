@@ -575,6 +575,7 @@ before publishing.
   are missing in bcvk's ephemeral VM (Starhaven saw the same). Not the policy:
   it fails before anything is pulled. Fix if wanted: make newuidmap/newgidmap
   setuid as well (Starhaven does); check on a real install first.
+  Only that VM: on Markus's TUXEDO `podman unshare true` works (27 Dec 2026) – nothing to fix.
 
 ## Rename to Avola OS (2026-12-18)
 
