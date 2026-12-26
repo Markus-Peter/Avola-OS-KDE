@@ -33,6 +33,8 @@ grep -qx 'Exec=ptla --first-login' /etc/xdg/autostart/ptla-first-login.desktop
 # choices or the image changed
 install -Dm644 /linuxapps/root/etc/xdg/autostart/ptla-retint.desktop /etc/xdg/autostart/ptla-retint.desktop
 grep -qx 'Exec=ptla --retint --if-changed' /etc/xdg/autostart/ptla-retint.desktop
+# PTLA's own app icon (Linux-Apps ff3012b; copied with /linuxapps/root/usr by 47-image-switcher.sh)
+test -f /usr/share/icons/hicolor/scalable/apps/io.github.markuspeter.PTLA.svg
 desktop-file-validate /usr/share/applications/io.github.markuspeter.PTLA.desktop /etc/xdg/autostart/ptla-first-login.desktop || true
 
 # The edition only changes wording – whether a dx app can be ticked depends on its needs.commands
