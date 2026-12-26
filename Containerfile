@@ -48,6 +48,12 @@ RUN dnf5 -y install --setopt=install_weak_deps=False git cmake gcc-c++ \
         qt6-qtbase-devel qt6-qtdeclarative-devel cargo sqlite-devel dbus-devel pkgconf-pkg-config \
     && bash /src/linux-apps.sh /out
 
+# Avola's window frame (KDE's Breeze with other buttons), compiled for this Fedora's Plasma from the shell repo's
+# pinned commit. Never stops the image: a failure leaves /out empty and the image keeps KDE's Breeze.
+FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS windowframe
+COPY build_files/versions.env build_files/window-frame.sh /src/
+RUN bash /src/window-frame.sh /out
+
 FROM quay.io/fedora-ostree-desktops/${BASE}:${FEDORA_VERSION}
 
 ARG SPIN
@@ -73,6 +79,7 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=bind,from=burnmywindows,source=/out,target=/burnmywindows \
     --mount=type=bind,from=shelli18n,source=/out,target=/shelli18n \
     --mount=type=bind,from=linuxapps,source=/out,target=/linuxapps \
+    --mount=type=bind,from=windowframe,source=/out,target=/windowframe \
     --mount=type=cache,dst=/var/cache/libdnf5 \
     --mount=type=tmpfs,dst=/tmp \
     --mount=type=secret,id=GITHUB_TOKEN \

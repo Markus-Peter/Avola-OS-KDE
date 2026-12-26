@@ -447,6 +447,23 @@ python3 -I -c 'import json,sys; r=json.loads(sys.argv[1])["roles"]; assert (r["w
 rm -rf "${chk_home}"
 
 # KDE's Welcome Center: not at the login any more, Avola's icon and text when opened by hand
+# Avola's window frame (Containerfile stage "windowframe"): only when it was built for this image's Plasma and every
+# library and symbol it needs is here. Missing = KDE's Breeze, as before; avola-look and avola-first-look see that.
+WF=usr/lib64/qt6/plugins/org.kde.kdecoration3/org.avola.breeze.so
+plasma=$(rpm -q --qf '%{VERSION}' plasma-breeze)
+if [[ ! -s /windowframe/version || ! -s /windowframe/${WF} ]]; then
+    echo "::warning::window frame: NOT in the image (not built) – KDE's Breeze title bar stays"
+elif [[ $(cut -d. -f1,2 /windowframe/version) != "$(cut -d. -f1,2 <<< "${plasma}")" ]]; then
+    echo "::warning::window frame: NOT in the image (built for Plasma $(cat /windowframe/version), here ${plasma})"
+elif ldd -r "/windowframe/${WF}" > /tmp/wf-ldd.txt 2>&1; grep -E 'not found|undefined symbol' /tmp/wf-ldd.txt; then
+    echo "::warning::window frame: NOT in the image (libraries or symbols missing, see above)"
+else
+    install -Dm755 "/windowframe/${WF}" "/${WF}"
+    echo "window frame: org.avola.breeze is in the image (Plasma $(cat /windowframe/version), image ${plasma})"
+fi
+rm -f /tmp/wf-ldd.txt
+rpm -ql plasma-breeze > /tmp/wf-breeze.txt; grep -E "kdecoration.*breeze.*[.]so$" /tmp/wf-breeze.txt || echo "::warning::KDE's own Breeze window frame (KWin's fallback) not found in plasma-breeze"
+rm -f /tmp/wf-breeze.txt
 bash "${CTX}/build_files/kde-welcome.sh"
 
 # "Welcome to Avola" (Markus 2026-12-24): a tour of what Avola adds – our own pages and pictures from the
