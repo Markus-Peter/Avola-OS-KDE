@@ -21,6 +21,9 @@ if [[ ${2:-} == build ]]; then
     git -C "${SRC}" fetch -q --depth 1 "${KDE_SHELL_REPO}" "${KDE_SHELL_COMMIT}"
     git -C "${SRC}" checkout -q FETCH_HEAD
     test "$(git -C "${SRC}" rev-parse HEAD)" = "${KDE_SHELL_COMMIT}"
+    # Fedora's source package also holds breeze-….tar.xz.sig; fedora.sh's "tar.*" took both (build of 26 Dec 2026).
+    # Does nothing once the shell repo's script names the archive itself.
+    sed -i 's/breeze-"${ver}"\.tar\.\* -C/breeze-"${ver}".tar.xz -C/' "${SRC}/window-frame/fedora.sh"
     bash "${SRC}/window-frame/fedora.sh" "${OUT}"
     exit 0
 fi
