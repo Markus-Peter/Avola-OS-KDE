@@ -1,0 +1,20 @@
+# Only the "windowframe" stage of the Containerfile, on the branch window-frame-test: does Avola's window frame compile on
+# Fedora? No image, nothing published. Not on main.
+name: Window frame test
+on:
+  push:
+    branches: [window-frame-test]
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the window frame
+        run: |
+          sudo podman build --target windowframe --build-arg FEDORA_VERSION=45 -t wf -f Containerfile . 2>&1 | tee build.log
+          sudo podman run --rm wf bash -c 'cat /out/version; find /out -type f -printf "%p %s bytes\n"; ldd -r $(find /out -name "*.so")' | tee result.txt
+          grep -q org.avola.breeze.so result.txt
+          if grep -E 'not found|undefined symbol' result.txt; then exit 1; fi
