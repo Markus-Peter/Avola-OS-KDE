@@ -24,6 +24,8 @@ if [[ ${2:-} == build ]]; then
     # Fedora's source package also holds breeze-….tar.xz.sig; fedora.sh's "tar.*" took both (build of 26 Dec 2026).
     # Does nothing once the shell repo's script names the archive itself.
     sed -i 's/breeze-"${ver}"\.tar\.\* -C/breeze-"${ver}".tar.xz -C/' "${SRC}/window-frame/fedora.sh"
+    # Without a version, KDE's build tools (ECM) take Qt 5 and stop: "No Qt5 qmake executable found" (26 Dec 2026)
+    sed -i 's/find_package(ECM REQUIRED/find_package(ECM 6.0 REQUIRED/' "${SRC}/window-frame/CMakeLists.txt"
     bash "${SRC}/window-frame/fedora.sh" "${OUT}"
     exit 0
 fi
