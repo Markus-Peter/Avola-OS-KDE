@@ -182,7 +182,7 @@ for f in /usr/bin/avola-theme /usr/bin/avola-layout /usr/bin/avola-buttons \
          /usr/libexec/avola-theme-apps /usr/lib/systemd/user/avola-theme-apps.path \
          /usr/libexec/avola-clip-to-jdownloader \
          /usr/lib/systemd/user/plasma-workspace.target.wants/avola-clip-to-jdownloader.service \
-         /usr/bin/avola-caffeine /usr/bin/avola-remind /usr/bin/avola-tiling \
+         /usr/bin/avola-caffeine /usr/bin/avola-speakers-awake /usr/bin/avola-remind /usr/bin/avola-tiling \
          /usr/bin/avola-power /usr/share/plasma/plasmoids/org.avola.settings/contents/ui/MenuButton.qml \
          /usr/libexec/avola-first-look /usr/share/avola/layouts/top.js \
          /usr/share/avola/layouts/bottom.js /etc/xdg/autostart/avola-first-look.desktop \
@@ -500,6 +500,9 @@ else
     echo "::warning::no plasma-welcome in the image – no Welcome to Avola tour"
 fi
 
+# Speakers awake (Bluetooth speakers stay on while Caffeine is on): off by default, strength 2
+c=$(HOME=/tmp XDG_CONFIG_HOME=/tmp/caf avola-speakers-awake status 2>/dev/null) || true
+[[ ${c} == '{"on": false, "level": 2}' ]] || { echo "::error::avola-speakers-awake status says '${c}'"; exit 1; }
 # Shell handover 2026-12-25: the Caffeine timer ends after 12 hours at most; GTK apps' own window buttons
 c=$(HOME=/tmp XDG_CONFIG_HOME=/tmp/caf XDG_STATE_HOME=/tmp/caf avola-caffeine status 2>/dev/null) || true
 [[ ${c} == *off* ]] || { echo "::error::avola-caffeine status says '${c}', not off"; exit 1; }
